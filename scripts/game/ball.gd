@@ -10,9 +10,13 @@ signal paddle_hit(player_id: int, strength: float, at: Vector2)
 signal wall_hit(strength: float, at: Vector2)
 
 const TRAIL_LENGTH: int = 10
+const NO_PLAYER: int = -1
 
 var config: PhysicsConfig
 var radius: float = 20.0
+## Player whose paddle/mallet touched the ball last; NO_PLAYER after a reset/serve.
+## Power-ups the ball rolls over go to this player.
+var last_hitter: int = NO_PLAYER
 
 var _mode: int = GameMode.PONG
 var _mallets: Array[Mallet] = []
@@ -67,6 +71,7 @@ func reset_to(world_position: Vector2) -> void:
 	_reset_position = world_position
 	_pending_reset = true
 	_pending_launch = false
+	last_hitter = NO_PLAYER
 	_trail.clear()
 
 
@@ -100,6 +105,8 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	var hit: bool = false
 	if _mode == GameMode.PONG:
 		for paddle: Paddle in _paddles:
+			if not paddle.active:
+				continue
 			var result: Array = _resolve_paddle(paddle, position_now, velocity_now)
 			if not result.is_empty():
 				position_now = result[0]
@@ -173,6 +180,7 @@ func _resolve_paddle(paddle: Paddle, pos: Vector2, v: Vector2) -> Array:
 	out = _enforce_min_vertical(out.normalized() * speed)
 	var new_pos := Vector2(cross_x, face_y + dir * radius)
 	paddle.flash()
+	last_hitter = paddle.player_id
 	paddle_hit.emit(paddle.player_id, clampf(speed / max_speed(), 0.0, 1.0), new_pos)
 	return [new_pos, out]
 
@@ -205,6 +213,7 @@ func _resolve_mallet(mallet: Mallet, pos: Vector2, v: Vector2) -> Array:
 	if approach < 0.0:
 		relative -= (1.0 + config.mallet_restitution) * approach * normal
 		out = relative + mallet.velocity * config.mallet_power
+		last_hitter = mallet.player_id
 		paddle_hit.emit(mallet.player_id, clampf(out.length() / max_speed(), 0.0, 1.0), new_pos)
 	return [new_pos, out]
 

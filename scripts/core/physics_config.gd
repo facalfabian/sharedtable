@@ -75,3 +75,43 @@ extends Resource
 @export_range(0.5, 10.0, 0.05) var pong_ball_max_speed_ratio: float = 2.6
 ## Minimum share of the ball speed that must point toward an end (stops endless side-to-side bouncing).
 @export_range(0.0, 0.9, 0.01) var pong_min_vertical_ratio: float = 0.35
+
+@export_group("Progression")
+## Pong: paddle length lost per paddle hit in the current rally (fraction of full length).
+@export_range(0.0, 0.2, 0.005) var rally_shrink_per_hit: float = 0.02
+## Pong: shortest the rally shrink can make a paddle (fraction of full length).
+@export_range(0.3, 1.0, 0.01) var rally_min_paddle_scale: float = 0.7
+## Paddle hits before the rally shrink starts.
+@export_range(0, 50, 1) var rally_shrink_after_hits: int = 4
+
+@export_group("Power-ups")
+## Seconds between spawns while a rally is running.
+@export_range(0.5, 60.0, 0.5) var powerup_spawn_interval: float = 5.0
+## Seconds before the first item appears after the match starts.
+@export_range(0.0, 30.0, 0.5) var powerup_first_spawn_delay: float = 3.0
+## Max items lying on the field at once.
+@export_range(1, 8, 1) var powerup_max_items: int = 2
+## An uncollected item disappears after this many seconds.
+@export_range(1.0, 60.0, 0.5) var powerup_item_lifetime: float = 12.0
+## Item radius as a fraction of the field width.
+@export_range(0.02, 0.15, 0.005) var powerup_item_radius_ratio: float = 0.055
+## Items spawn only inside this vertical band around the centre line
+## (fraction of the field height on each side): equally far from both players.
+@export_range(0.05, 0.4, 0.01) var powerup_spawn_band_ratio: float = 0.2
+## Items keep this distance from the side rails (fraction of field width),
+## so they never hide under the pause buttons.
+@export_range(0.0, 0.4, 0.01) var powerup_side_margin_ratio: float = 0.18
+## FREEZE: opponent's paddle cannot move (seconds).
+@export_range(0.1, 10.0, 0.1) var freeze_seconds: float = 1.0
+## DOUBLE: collector gets a second paddle (seconds).
+@export_range(0.5, 30.0, 0.5) var double_seconds: float = 8.0
+## DOUBLE: distance of the second paddle from its own end line (fraction of field height).
+@export_range(0.05, 0.45, 0.005) var double_paddle_offset_ratio: float = 0.24
+## DOUBLE: length of the second paddle relative to the main one.
+@export_range(0.3, 1.5, 0.05) var double_paddle_scale: float = 0.8
+## SHRINK: opponent's paddle length multiplier and duration.
+@export_range(0.2, 1.0, 0.05) var shrink_scale: float = 0.6
+@export_range(0.5, 30.0, 0.5) var shrink_seconds: float = 6.0
+## GROW: own paddle length multiplier and duration.
+@export_range(1.0, 3.0, 0.05) var grow_scale: float = 1.5
+@export_range(0.5, 30.0, 0.5) var grow_seconds: float = 6.0
