@@ -18,6 +18,7 @@ Two players sit opposite each other around one iPad lying flat (portrait, locked
 |---|---|---|
 | 0 – Core loop | Table, two mallets with independent touches, ball physics, goals, score, restart | done |
 | 0b – Pong first | Classic Pong as default mode, Air Hockey as option, start/pause/win screens, sounds, hit feedback | **done (needs iPad feel test)** |
+| 0c – Formats & power-ups | Timed matches + sudden death, power-up mode (Pong), rally paddle shrink | **done (needs iPad feel test)** |
 | 1 – Feel pass | Tune PhysicsConfig on real iPads (both modes) | next |
 | 2 – Readability | Better dual-side UI (goal/win feedback per side), serve indicator | planned |
 | 3 – Polish | Visual style, audio, juice | planned |

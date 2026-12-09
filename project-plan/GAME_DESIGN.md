@@ -7,7 +7,7 @@
 - **Bottom player** (blue) reads the screen normally; **top player** (red) sits opposite and sees all of their text rotated 180°.
 
 ## Flow
-1. **Start screen** (shown to both players, top copy rotated): big tiles **PONG** (default, highlighted), **AIR HOCKEY**, and **BIS 7 PUNKTE (ändern)** which cycles 5 → 7 → 11. Tapping a mode starts the match.
+1. **Start screen** (shown to both players, top copy rotated): big tiles **PONG** (default, highlighted), **AIR HOCKEY**, a **format** tile cycling BIS 5 / 7 / 11 PUNKTE → 1 / 2 / 3 MINUTEN, and **POWER-UPS: AN/AUS** (Pong only). Tapping a mode starts the match.
 2. Match → after every point a short pause and a new serve to the player who conceded.
 3. **Pause**: each player has a small **II** button on their side → WEITER / NEUSTART / MODUS WÄHLEN.
 4. **Win screen** per player: GEWONNEN! / VERLOREN, final score, series score (matches won in this mode) → **REVANCHE** or **MODUS WÄHLEN**. Taps are ignored for a short moment so a last hit doesn't skip it.
@@ -27,8 +27,27 @@
 - Puck fully crossing the line inside a **goal mouth** = point; the end rails beside the goal bounce.
 - Serve: puck at rest on the side of the player who conceded.
 
+## Match formats
+- First to **5 / 7 / 11** points (default 7), or **timed 1 / 2 / 3 minutes**.
+- Timed: a countdown is shown to both players (top copy rotated). Points never end a timed match. At 0:00 the leader wins; on a tie it's **SUDDEN DEATH** – the next point wins.
+- The clock runs during serves and point pauses and stops with the pause menu.
+
+## Progressive difficulty (Pong)
+- Every paddle hit speeds the ball up ×1.05 (`pong_rally_speedup`) up to the max speed.
+- After 4 hits in a rally both paddles lose 2 % of their length per hit, down to 70 %. Full length again on every serve.
+
+## Power-up mode (Pong, toggle on the start screen)
+- Items appear in a band around the centre line (equally far from both players, away from the side rails), at most 2 at once, one every 5 s, each lasts 12 s.
+- **Attribution:** the item goes to the player whose paddle touched the ball last. A freshly served ball nobody has hit yet collects nothing.
+- **FREEZE** (snowflake, power-down): opponent's paddle frozen 1.0 s.
+- **DOPPEL** (two bars, power-up): collector gets a second, slightly shorter bar between their paddle and the centre line for 8 s; the same finger moves both bars. The ball passes the front bar from behind and only bounces when it comes from the opponent.
+- **MINI** (arrows in, power-down): opponent's paddle ×0.6 for 6 s.
+- **XXL** (arrows out, power-up): own paddle ×1.5 for 6 s.
+- Picking an active effect again refreshes its timer; XXL and MINI multiply. Both players always see "DU: …" / "GEGNER: …" with the remaining seconds.
+- Icons are drawn 180°-symmetric so both ends read them the same way.
+- Not in Air Hockey (the mallet game has no paddle length or second bar; may come later).
+
 ## Common
-- First to **5 / 7 / 11** (default 7) wins.
 - Feedback: big score per player, PUNKT!/TOR! message + colour flash, hit rings, ball trail, procedural sounds (hit, wall, point, win, tap). Haptics where the platform supports it (not iPad Safari).
 
 ## Touch rules
@@ -36,4 +55,4 @@
 - One finger per player; additional fingers on an already-owned side are ignored.
 
 ## Not yet
-Power-ups, online play, AI opponent, themes, timed/multi-ball modes.
+Online play, AI opponent, themes, multi-ball (replaced by the power-up mode).

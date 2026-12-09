@@ -16,7 +16,10 @@ Der Link wird bei jedem Push auf `main` automatisch neu gebaut (GitHub Actions �
 1. Link oben in **Safari** öffnen. Beim ersten Laden ca. 40 MB (Godot-Engine) – kurz warten. **Stummschalter/Lautlos aus**, sonst bleibt der Ton auf iOS stumm.
 2. Hochformat-Sperre im Kontrollzentrum einschalten und das iPad **flach auf den Tisch** legen.
 3. **Spieler Blau** sitzt unten, **Spieler Rot** gegenüber oben. Alles, was Rot lesen muss, steht für ihn richtig herum (um 180° gedreht).
-4. **Startbildschirm** (für beide sichtbar): **PONG** (Standard, hervorgehoben) oder **AIR HOCKEY** antippen. „BIS 7 PUNKTE (ändern)" schaltet 5 → 7 → 11 um.
+4. **Startbildschirm** (für beide sichtbar): **PONG** (Standard, hervorgehoben) oder **AIR HOCKEY** antippen. Die Format-Kachel schaltet BIS 5 / 7 / 11 PUNKTE → 1 / 2 / 3 MINUTEN um. **POWER-UPS: AN/AUS** schaltet den Power-up-Modus (nur Pong).
+   - **Zeitspiel:** Countdown für beide sichtbar. Bei 0:00 gewinnt, wer führt; bei Gleichstand **SUDDEN DEATH** – der nächste Punkt gewinnt.
+   - **Power-ups:** Items liegen rund um die Mittellinie. Wer den Ball **zuletzt berührt** hat und ihn über ein Item spielt, bekommt es (frisch aufgeschlagener Ball sammelt nichts). FREEZE ❄ (Gegner 1 s eingefroren), DOPPEL (zweiter Balken 8 s), MINI (Gegner-Balken ×0,6 für 6 s), XXL (eigener Balken ×1,5 für 6 s). Aktive Effekte stehen bei beiden mit Restzeit.
+   - **Spannung:** Ab dem 4. Treffer im Ballwechsel werden beide Balken pro Treffer 2 % kürzer (min. 70 %), der Ball wird pro Treffer 5 % schneller.
 5. **Pong:** Finger irgendwo in die eigene Hälfte – der Balken an deinem Ende folgt nur links/rechts. Ball verpasst = Punkt für den Gegner.
 6. **Air Hockey:** Schläger folgt dem Finger frei in der eigenen Hälfte. Puck ins gegnerische Tor = Punkt.
 7. **II** (auf jeder Seite) = Pause → WEITER / NEUSTART / MODUS WÄHLEN.
@@ -57,6 +60,27 @@ Alle Physik-Werte liegen zentral in [`config/physics_config.tres`](config/physic
 | `pong_ball_max_speed_ratio` | 2.6 | Max. Ball-Tempo (Feldbreiten/s) |
 | `pong_min_vertical_ratio` | 0.35 | Mindestanteil Richtung Endlinie (kein endloses Seiten-Pingpong) |
 | `wall_angle_variance_deg` | 3.0 | Zufälliger Zusatzwinkel bei jedem Banden-Abpraller (beide Modi) |
+| `rally_shrink_after_hits` | 4 | Treffer im Ballwechsel, bevor die Balken schrumpfen |
+| `rally_shrink_per_hit` | 0.02 | Längenverlust pro weiterem Treffer |
+| `rally_min_paddle_scale` | 0.7 | Mindestlänge durch Schrumpfen |
+
+**Power-ups (nur Pong)**
+
+| Variable | Startwert | Bedeutung |
+|---|---|---|
+| `powerup_first_spawn_delay` | 3.0 | Sekunden bis zum ersten Item |
+| `powerup_spawn_interval` | 5.0 | Sekunden zwischen Items |
+| `powerup_max_items` | 2 | Max. Items gleichzeitig |
+| `powerup_item_lifetime` | 12.0 | Sekunden, bis ein Item verschwindet |
+| `powerup_item_radius_ratio` | 0.055 | Item-Radius (× Feldbreite) |
+| `powerup_spawn_band_ratio` | 0.2 | Items nur ± so weit von der Mittellinie (× Feldhöhe) |
+| `powerup_side_margin_ratio` | 0.18 | Abstand der Items zu den Seiten (× Feldbreite) |
+| `freeze_seconds` | 1.0 | FREEZE-Dauer |
+| `double_seconds` | 8.0 | DOPPEL-Dauer |
+| `double_paddle_offset_ratio` | 0.24 | Abstand des zweiten Balkens zur eigenen Endlinie (× Feldhöhe) |
+| `double_paddle_scale` | 0.8 | Länge des zweiten Balkens |
+| `shrink_scale` / `shrink_seconds` | 0.6 / 6.0 | MINI für den Gegner |
+| `grow_scale` / `grow_seconds` | 1.5 / 6.0 | XXL für dich |
 
 **Air Hockey (Option)**
 
@@ -77,7 +101,7 @@ Alle Physik-Werte liegen zentral in [`config/physics_config.tres`](config/physic
 
 **Allgemein:** `border_ratio` 0.03 (sichtbare Bande), `wall_thickness_ratio` 0.25 (unsichtbare Kollisionswände).
 
-Spielablauf (`scripts/game/main.gd`): `goal_pause_seconds = 0.9`, `serve_delay_seconds = 0.8`, `restart_lock_seconds = 0.8`; `points_to_win = 7` (ScoreManager, im Startbildschirm 5/7/11). Sound (`Sfx`): `volume_db = -6`, `hit_pitch_min/max = 0.9/1.5`. Haptik (`Haptics`): `hit_ms = 12`, `score_ms = 60`, `win_ms = 180`. Physik-Takt: 120 Hz.
+Spielablauf (`scripts/game/main.gd`): `goal_pause_seconds = 0.9`, `serve_delay_seconds = 0.8`, `restart_lock_seconds = 0.8`; Formate im Startbildschirm: bis 5/7/11 Punkte oder 1/2/3 Minuten (`FORMATS` in `main.gd`). Sound (`Sfx`): `volume_db = -6`, `hit_pitch_min/max = 0.9/1.5`. Haptik (`Haptics`): `hit_ms = 12`, `score_ms = 60`, `win_ms = 180`. Physik-Takt: 120 Hz.
 
 ## Projektstruktur
 
@@ -87,8 +111,9 @@ project.godot              Projekt: Hochformat, Stretch canvas_items/expand, Mul
 export_presets.cfg         Web-Export (single-threaded → läuft auf GitHub Pages ohne Spezial-Header)
 config/physics_config.tres zentrale Physik-Werte (PhysicsConfig)
 scenes/                    main, ball, paddle, mallet, hud, player_hud (.tscn, textfreundlich)
-scripts/core/              PhysicsConfig, Players (IDs), GameMode (PONG / AIR_HOCKEY)
-scripts/game/              main (Spielablauf), table (Feld/Banden/Tore), ball, paddle (Pong), mallet (Air Hockey), score_manager
+scripts/core/              PhysicsConfig, Players (IDs), GameMode (PONG / AIR_HOCKEY), PowerUpKind
+scripts/game/              main (Spielablauf), table (Feld/Banden/Tore), ball, paddle (Pong), mallet (Air Hockey), score_manager,
+                           match_clock (Zeitspiel), power_up_field (Items), effect_tracker (aktive Effekte)
 scripts/feedback/          sfx (prozedurale Sounds), haptics, hit_fx (Treffer-Ringe)
 scripts/input/             touch_controller (EINZIGER Ort für rohe Touch-Eingaben)
 scripts/ui/                hud, player_hud (Anzeige + Menüs pro Spieler, oben um 180° gedreht)
