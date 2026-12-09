@@ -1,0 +1,36 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/main.gd" id="1_main"]
+[ext_resource type="Resource" path="res://config/physics_config.tres" id="2_cfg"]
+[ext_resource type="Script" path="res://scripts/game/table.gd" id="3_table"]
+[ext_resource type="PackedScene" path="res://scenes/ball.tscn" id="4_ball"]
+[ext_resource type="PackedScene" path="res://scenes/mallet.tscn" id="5_mallet"]
+[ext_resource type="Script" path="res://scripts/input/touch_controller.gd" id="6_touch"]
+[ext_resource type="Script" path="res://scripts/game/score_manager.gd" id="7_score"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="8_hud"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+config = ExtResource("2_cfg")
+
+[node name="Table" type="Node2D" parent="."]
+script = ExtResource("3_table")
+
+[node name="Ball" parent="." instance=ExtResource("4_ball")]
+
+[node name="MalletBottom" parent="." instance=ExtResource("5_mallet")]
+player_id = 0
+color = Color(0.2, 0.75, 1, 1)
+
+[node name="MalletTop" parent="." instance=ExtResource("5_mallet")]
+player_id = 1
+color = Color(1, 0.4, 0.35, 1)
+
+[node name="TouchController" type="Node" parent="."]
+script = ExtResource("6_touch")
+
+[node name="ScoreManager" type="Node" parent="."]
+script = ExtResource("7_score")
+points_to_win = 7
+
+[node name="Hud" parent="." instance=ExtResource("8_hud")]
