@@ -7,4 +7,5 @@
 - Scores are shown from each player's perspective: "own : opponent".
 - Panels sit in their owner's half, near the centre line, low opacity, and never block input (`mouse_filter = ignore`; touch is handled in `_input` anyway).
 - Positions and font sizes are computed from the field rect – no hard-coded pixels.
-- Keep UI minimal: no complex menus. Restart = tap after a match ends.
+- Keep UI minimal: one start screen (PONG / AIR HOCKEY / points), a pause button per player, a win screen with REVANCHE. Each menu is shown to both players as big tap tiles; either player can use their own copy.
+- UI taps are hit-tested by `Hud.press_at()` (rotation-aware) and consumed in TouchController, so they never move a paddle.

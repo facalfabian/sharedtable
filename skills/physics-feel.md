@@ -6,7 +6,10 @@
 - Lengths are ratios of the field width, speeds are field widths per second → same feel on every iPad.
 - Ball: `RigidBody2D`, `continuous_cd = CCD_MODE_CAST_SHAPE`, gravity 0, rotation locked, friction 0.
 - Rails have bounce 0; the ball carries `wall_bounce` (Godot adds both bounce values).
-- Mallet hit = circle vs. circle with infinite mallet mass:
+- **Pong paddle hit** (default mode): swept test of the ball front against the paddle face. Outgoing angle = `hit_offset (-1..1) × pong_max_bounce_angle_deg`; speed = `max(|v|, serve speed) × pong_rally_speedup + |paddle.vx| × pong_paddle_speed_boost`, capped at `pong_ball_max_speed_ratio`; then `paddle.vx × pong_paddle_velocity_transfer` is added sideways and the speed re-normalised. Ball always keeps ≥ `pong_min_vertical_ratio` of its speed toward an end.
+- Rail bounces (both modes) get a random ±`wall_angle_variance_deg` so rallies never repeat forever.
+- Pong: no damping, `pong_wall_bounce` = 1.0 (classic, no energy loss).
+- **Air Hockey** mallet hit = circle vs. circle with infinite mallet mass:
   `v_rel = v_ball - v_mallet`; if approaching: `v_rel -= (1 + mallet_restitution) * dot(v_rel, n) * n`; `v_ball = v_rel + v_mallet * mallet_power`; then clamp to `ball_max_speed_ratio`.
 - Mallet follows the finger with exponential smoothing (`mallet_follow_sharpness`) and a speed cap (`mallet_max_speed_ratio`).
 - Physics runs at 120 Hz (Project Settings → Physics → Common).
