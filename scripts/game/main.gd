@@ -35,6 +35,7 @@ var _effects_view: Array = [[], []]  # per player: Array of {kind, remaining, du
 @onready var _table: Table = $Table
 @onready var _ball: Ball = $Ball
 @onready var _mallets: Array[Mallet] = [$MalletBottom, $MalletTop]
+@onready var _extra_mallets: Array[Mallet] = [$MalletBottomExtra, $MalletTopExtra]
 @onready var _paddles: Array[Paddle] = [$PaddleBottom, $PaddleTop]
 @onready var _extra_paddles: Array[Paddle] = [$PaddleBottomExtra, $PaddleTopExtra]
 @onready var _clock: MatchClock = $MatchClock
@@ -51,11 +52,11 @@ var _effects_view: Array = [[], []]  # per player: Array of {kind, remaining, du
 func _ready() -> void:
 	_table.config = config
 	_ball.config = config
-	for mallet: Mallet in _mallets:
+	for mallet: Mallet in _all_mallets():
 		mallet.config = config
 	for paddle: Paddle in _all_paddles():
 		paddle.config = config
-	_ball.set_hitters(_mallets, _all_paddles())
+	_ball.set_hitters(_all_mallets(), _all_paddles())
 	_power_ups.config = config
 	_power_ups.ball = _ball
 	_effects.config = config
@@ -118,7 +119,7 @@ func start_match(mode: int) -> void:
 		_clock.stop()
 		_hud.hide_time()
 	_effects.clear()
-	_power_ups.set_enabled(_powerups_on and mode == GameMode.PONG)
+	_power_ups.set_enabled(_powerups_on)
 	_hud.clear_messages()
 	_reset_players()
 	_serve(Players.BOTTOM if randf() < 0.5 else Players.TOP)
@@ -181,6 +182,10 @@ func _end_match_systems() -> void:
 	_reset_rally()
 
 
+func _all_mallets() -> Array[Mallet]:
+	return [_mallets[0], _mallets[1], _extra_mallets[0], _extra_mallets[1]]
+
+
 func _all_paddles() -> Array[Paddle]:
 	return [_paddles[0], _paddles[1], _extra_paddles[0], _extra_paddles[1]]
 
@@ -188,10 +193,11 @@ func _all_paddles() -> Array[Paddle]:
 func _apply_mode(mode: int) -> void:
 	_mode = mode
 	_table.mode = mode
+	_effects.mode = mode
 	var pong: bool = mode == GameMode.PONG
 	for paddle: Paddle in _all_paddles():
 		paddle.set_physics_process(pong)
-	for mallet: Mallet in _mallets:
+	for mallet: Mallet in _all_mallets():
 		mallet.set_physics_process(not pong)
 	_set_players_visible(true)
 	_rebuild_layout()
@@ -206,6 +212,8 @@ func _set_players_visible(value: bool) -> void:
 		paddle.visible = value and pong and paddle.active
 	for mallet: Mallet in _mallets:
 		mallet.visible = value and not pong
+	for mallet: Mallet in _extra_mallets:
+		mallet.visible = value and not pong and mallet.active
 
 
 func _rebuild_layout() -> void:
@@ -214,12 +222,11 @@ func _rebuild_layout() -> void:
 
 func _on_layout_changed(field: Rect2) -> void:
 	_touch.set_split_y(field.get_center().y)
-	for mallet: Mallet in _mallets:
-		var inset: float = config.mallet_radius_ratio * field.size.x
-		mallet.configure(field.size.x, _table.get_half_rect(mallet.player_id, inset))
+	for mallet: Mallet in _all_mallets():
+		mallet.configure(field.size.x, _table.get_half_rect(mallet.player_id, 0.0))
 	for paddle: Paddle in _all_paddles():
 		paddle.configure(field)
-	_power_ups.configure(field)
+	_power_ups.configure(field, _mode, _table.goal_half_width)
 	_ball.configure(_mode, field, _table.goal_half_width)
 	_hud.layout(field)
 	_fx.configure(field)
@@ -233,6 +240,8 @@ func _reset_players() -> void:
 	var home_offset: float = field.size.y * 0.38
 	_mallets[Players.BOTTOM].place_at(field.get_center() + Vector2(0.0, home_offset))
 	_mallets[Players.TOP].place_at(field.get_center() - Vector2(0.0, home_offset))
+	for player_id: int in Players.COUNT:
+		_extra_mallets[player_id].place_at(_extra_mallets[player_id].mirror_point(_mallets[player_id].global_position))
 	for paddle: Paddle in _all_paddles():
 		paddle.center_on(field.get_center().x)
 
@@ -382,19 +391,29 @@ func _on_power_up_collected(kind: int, collector: int, at: Vector2) -> void:
 	_haptics.hit(1.0)
 
 
-## Applies one player's active effects to their paddles (main + DOUBLE bar).
+## Applies one player's active effects to their paddles / mallets (main + DOUBLE extra).
 func _on_effects_changed(player_id: int, effects: Array) -> void:
 	var frozen: bool = _effects.has_effect(player_id, PowerUpKind.FREEZE)
 	var scale: float = _effects.size_scale(player_id)
+	var double: bool = _effects.has_effect(player_id, PowerUpKind.DOUBLE)
 	var main_paddle: Paddle = _paddles[player_id]
-	var extra: Paddle = _extra_paddles[player_id]
-	var double_on: bool = _effects.has_effect(player_id, PowerUpKind.DOUBLE) and _mode == GameMode.PONG
-	if double_on and not extra.active:
-		extra.center_on(main_paddle.global_position.x)
-	extra.set_active(double_on)
-	for paddle: Paddle in [main_paddle, extra]:
+	var extra_paddle: Paddle = _extra_paddles[player_id]
+	var pong_double: bool = double and _mode == GameMode.PONG
+	if pong_double and not extra_paddle.active:
+		extra_paddle.center_on(main_paddle.global_position.x)
+	extra_paddle.set_active(pong_double)
+	for paddle: Paddle in [main_paddle, extra_paddle]:
 		paddle.set_frozen(frozen)
 		paddle.set_effect_scale(scale)
+	var main_mallet: Mallet = _mallets[player_id]
+	var extra_mallet: Mallet = _extra_mallets[player_id]
+	var hockey_double: bool = double and _mode == GameMode.AIR_HOCKEY
+	if hockey_double and not extra_mallet.active:
+		extra_mallet.place_at(extra_mallet.mirror_point(main_mallet.global_position))
+	extra_mallet.set_active(hockey_double)
+	for mallet: Mallet in [main_mallet, extra_mallet]:
+		mallet.set_frozen(frozen)
+		mallet.set_effect_scale(scale)
 	_effects_view[player_id] = effects
 	_hud.show_effects(_effects_view)
 
@@ -406,15 +425,18 @@ func _on_touch_started(player_id: int, world_position: Vector2) -> void:
 		_extra_paddles[player_id].grab(world_position)
 	else:
 		_mallets[player_id].grab(world_position)
+		_extra_mallets[player_id].grab(world_position)
 
 
 func _on_touch_moved(player_id: int, world_position: Vector2) -> void:
 	_paddles[player_id].move_target(world_position)
 	_extra_paddles[player_id].move_target(world_position)
 	_mallets[player_id].move_target(world_position)
+	_extra_mallets[player_id].move_target(world_position)
 
 
 func _on_touch_ended(player_id: int) -> void:
 	_paddles[player_id].release()
 	_extra_paddles[player_id].release()
 	_mallets[player_id].release()
+	_extra_mallets[player_id].release()

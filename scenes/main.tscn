@@ -65,6 +65,18 @@ process_mode = 1
 player_id = 1
 color = Color(1, 0.4, 0.35, 1)
 
+[node name="MalletBottomExtra" parent="." instance=ExtResource("5_mallet")]
+process_mode = 1
+player_id = 0
+color = Color(0.2, 0.75, 1, 1)
+is_extra = true
+
+[node name="MalletTopExtra" parent="." instance=ExtResource("5_mallet")]
+process_mode = 1
+player_id = 1
+color = Color(1, 0.4, 0.35, 1)
+is_extra = true
+
 [node name="Ball" parent="." instance=ExtResource("4_ball")]
 process_mode = 1
 

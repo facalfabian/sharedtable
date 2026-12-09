@@ -14,14 +14,19 @@ var config: PhysicsConfig
 var ball: Ball
 
 var _field: Rect2 = Rect2()
+var _mode: int = GameMode.PONG
+var _goal_half_width: float = 0.0
 var _enabled: bool = false
 var _spawn_timer: float = 0.0
 var _items: Array = []  # each: {kind: int, pos: Vector2, age: float}
 var _pulse: float = 0.0
 
 
-func configure(field: Rect2) -> void:
+## Air Hockey also keeps items out of the strips in front of the goal mouths.
+func configure(field: Rect2, mode: int, goal_half_width: float) -> void:
 	_field = field
+	_mode = mode
+	_goal_half_width = goal_half_width
 	queue_redraw()
 
 
@@ -79,7 +84,7 @@ func _spawn_random() -> void:
 		var pos := Vector2(
 			randf_range(_field.position.x + margin, _field.end.x - margin),
 			_field.get_center().y + randf_range(-band, band))
-		var free: bool = true
+		var free: bool = not in_goal_zone(pos)
 		for item: Dictionary in _items:
 			if (item["pos"] as Vector2).distance_to(pos) < r * 3.0:
 				free = false
@@ -88,6 +93,15 @@ func _spawn_random() -> void:
 		if free:
 			spawn(PowerUpKind.ALL[randi() % PowerUpKind.ALL.size()], pos)
 			return
+
+
+## Air Hockey only: the strip in front of either goal mouth where nothing may lie.
+func in_goal_zone(pos: Vector2) -> bool:
+	if _mode != GameMode.AIR_HOCKEY:
+		return false
+	var depth: float = config.powerup_goal_clearance_ratio * _field.size.y
+	var near_end: bool = pos.y < _field.position.y + depth or pos.y > _field.end.y - depth
+	return near_end and absf(pos.x - _field.get_center().x) < _goal_half_width + item_radius()
 
 
 func _check_pickup() -> void:

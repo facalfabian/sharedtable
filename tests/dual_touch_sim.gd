@@ -62,6 +62,7 @@ func _run() -> void:
 	await _rally_shrink_tests()
 	await _timed_tests()
 	await _power_up_tests()
+	await _air_hockey_power_up_tests()
 
 	print("RESULT: ", "PASS" if _failures == 0 else "FAIL (%d)" % _failures)
 	quit(1 if _failures > 0 else 0)
@@ -465,14 +466,157 @@ func _power_up_tests() -> void:
 	var bottom_fx: String = (hud.get_node("Root/BottomHud/EffectsLabel") as Label).text
 	_check(top_fx.begins_with("DU: FREEZE") and bottom_fx.begins_with("GEGNER: FREEZE"), "effect + time shown on both sides (%s | %s)" % [top_fx, bottom_fx])
 
-	# Air Hockey ignores the toggle.
 	await _to_menu()
 	_check(effects.get("_active")[0].is_empty() and effects.get("_active")[1].is_empty(), "effects cleared on leaving the match")
+
+
+func _air_hockey_power_up_tests() -> void:
+	print("== Air Hockey power-ups")
+	var cfg: PhysicsConfig = ball.config
+	var field_node: PowerUpField = main.get_node("PowerUpField")
+	var effects: EffectTracker = main.get_node("EffectTracker")
+	var bottom: Mallet = mallets[Players.BOTTOM]
+	var top: Mallet = mallets[Players.TOP]
+	var top_extra: Mallet = main.get_node("MalletTopExtra")
+	var bottom_extra: Mallet = main.get_node("MalletBottomExtra")
+	_check(hud.is_menu_visible() and main.are_power_ups_on(), "start menu, toggle still on")
 	await _tap(8, hud.get_option_center(Players.TOP, "air_hockey"))
-	_check(not field_node.is_enabled(), "no power-ups in Air Hockey")
+	_check(main.get_mode() == GameMode.AIR_HOCKEY and field_node.is_enabled(), "power-ups active in Air Hockey")
+	_check(not top_extra.active and not top_extra.visible and not bottom_extra.visible, "no second mallets without DOUBLE")
+	f = table.field
+
+	# Spawns: centre band, side margin, never in front of a goal mouth (even with a wide band).
+	var band: float = cfg.powerup_spawn_band_ratio * f.size.y
+	var fair: bool = true
+	var clear_of_goals: bool = true
+	for i: int in 30:
+		field_node.clear()
+		field_node._spawn_random()
+		for item: Dictionary in field_node._items:
+			var pos: Vector2 = item["pos"]
+			fair = fair and absf(pos.y - f.get_center().y) <= band + 0.5
+			clear_of_goals = clear_of_goals and not field_node.in_goal_zone(pos)
+	_check(fair and clear_of_goals, "air hockey items spawn in the centre band, outside the goal zones")
+	var old_band: float = cfg.powerup_spawn_band_ratio
+	cfg.powerup_spawn_band_ratio = 0.4
+	var spawned: int = 0
+	clear_of_goals = true
+	for i: int in 60:
+		field_node.clear()
+		field_node._spawn_random()
+		for item: Dictionary in field_node._items:
+			spawned += 1
+			clear_of_goals = clear_of_goals and not field_node.in_goal_zone(item["pos"])
+	cfg.powerup_spawn_band_ratio = old_band
+	_check(spawned > 0 and clear_of_goals, "even with a wide band no item lies in front of a goal (%d spawned)" % spawned)
+	_check(field_node.in_goal_zone(Vector2(f.get_center().x, f.position.y + 5.0)) and field_node.in_goal_zone(Vector2(f.get_center().x, f.end.y - 5.0)), "goal zones cover both goal mouths")
+	_check(not field_node.in_goal_zone(f.get_center()), "centre of the table is not a goal zone")
+	field_node.clear()
+
+	# A puck nobody has hit collects nothing.
+	await _until_playing()
+	ball.reset_to(f.get_center())
+	await _frames(3)
+	field_node.spawn(PowerUpKind.FREEZE, f.get_center())
+	await _frames(5)
+	_check(field_node.item_count() == 1 and effects.get("_active")[0].is_empty() and effects.get("_active")[1].is_empty(), "untouched puck collects nothing")
+	field_node.clear()
+
+	# Real hit by the bottom mallet, puck rolls over FREEZE -> bottom collects, TOP freezes.
+	_touch(0, _p(0.3, 0.9), true)
+	_touch(1, _p(0.8, 0.1), true)
+	await _frames(40)
+	ball.reset_to(_p(0.3, 0.65))
+	await _frames(3)
+	_drag(0, _p(0.3, 0.52))
+	for i: int in 60:
+		await physics_frame
+		if ball.last_hitter == Players.BOTTOM:
+			break
+	_check(ball.last_hitter == Players.BOTTOM, "bottom is last hitter after its mallet hit")
+	field_node.spawn(PowerUpKind.FREEZE, ball.global_position + Vector2(0.0, -f.size.y * 0.06))
+	await _frames(30)
+	_check(field_node.item_count() == 0, "puck rolled over the item -> collected")
+	_check(effects.has_effect(Players.TOP, PowerUpKind.FREEZE) and not effects.has_effect(Players.BOTTOM, PowerUpKind.FREEZE), "FREEZE lands on the opponent mallet (top)")
+	var top_pos: Vector2 = top.global_position
+	_drag(1, _p(0.3, 0.15))
+	await _frames(15)
+	_check(top.is_frozen() and top.global_position.distance_to(top_pos) < 0.5, "frozen mallet ignores the finger")
+	_check(not bottom.is_frozen(), "own mallet not frozen")
+	await _frames(70)
+	_check(not top.is_frozen() and not effects.has_effect(Players.TOP, PowerUpKind.FREEZE), "FREEZE expires")
+	await _frames(40)
+	_check(top.global_position.distance_to(_p(0.3, 0.15)) < 3.0, "top mallet follows the finger again")
+
+	# DOUBLE for top: second mallet mirrors the finger through the centre of the top half.
+	await _until_playing()
+	ball.reset_to(_p(0.5, 0.5))
+	await _frames(3)
+	await _collect(field_node, PowerUpKind.DOUBLE, Players.TOP)
+	_check(effects.has_effect(Players.TOP, PowerUpKind.DOUBLE), "DOUBLE lands on the collector")
+	_check(top_extra.active and top_extra.visible and not bottom_extra.active, "only the collector gets a second mallet")
+	_check(absf(top_extra.radius - top.radius * cfg.double_mallet_scale) < 0.5, "second mallet radius x%.2f" % cfg.double_mallet_scale)
+	_drag(1, _p(0.3, 0.15))
+	await _frames(40)
+	var expected: Vector2 = top_extra.mirror_point(top.global_position)
+	_check(top_extra.global_position.distance_to(expected) < 3.0 and top_extra.global_position.distance_to(top.global_position) > top.radius, "second mallet mirrors the finger (%s ~ %s)" % [top_extra.global_position, expected])
+	_check(top_extra.global_position.y < f.get_center().y + 1.0, "second mallet stays in the collector's half")
+	var bottom_before: Vector2 = bottom.global_position
+	_drag(0, _p(0.7, 0.8))
+	await _frames(30)
+	_check(top_extra.global_position.distance_to(expected) < 3.0, "the other finger does not move the second mallet")
+	_check(bottom.global_position.distance_to(bottom_before) > 20.0 and not bottom_extra.active, "bottom keeps one mallet (ownership intact)")
+	# Puck bounces off the second mallet and is attributed to its owner.
+	ball.reset_to(top_extra.global_position + Vector2(0.0, top_extra.radius * 4.0))
+	await _frames(3)
+	ball.launch(Vector2(0.0, -f.size.x * 0.9))
+	await _frames(45)
+	_check(ball.last_hitter == Players.TOP and ball.linear_velocity.y > 0.0 and ball.global_position.y > top_extra.global_position.y, "puck bounces off the second mallet, top is last hitter")
+	await _frames(100)
+	_check(not top_extra.active and not top_extra.visible and not effects.has_effect(Players.TOP, PowerUpKind.DOUBLE), "DOUBLE expires, second mallet gone")
+	var ghost_hits: int = 0
+	ball.reset_to(top_extra.global_position + Vector2(0.0, top_extra.radius * 2.0))
+	await _frames(3)
+	ball.launch(Vector2(0.0, -f.size.x * 0.5))
+	await _frames(10)
+	ghost_hits = 1 if ball.linear_velocity.y > 0.0 and ball.global_position.distance_to(top_extra.global_position) < top_extra.radius else 0
+	_check(ghost_hits == 0, "inactive second mallet does not hit")
+
+	# SHRINK collected by top -> bottom mallet smaller. GROW collected by bottom -> bigger, stays in bounds.
+	await _until_playing()
+	var normal: float = bottom.radius
+	await _collect(field_node, PowerUpKind.SHRINK, Players.TOP)
+	_check(effects.has_effect(Players.BOTTOM, PowerUpKind.SHRINK) and not effects.has_effect(Players.TOP, PowerUpKind.SHRINK), "MINI lands on the opponent")
+	_check(absf(bottom.radius - normal * cfg.hockey_shrink_scale) < 0.5, "bottom mallet radius x%.2f (%.0f -> %.0f)" % [cfg.hockey_shrink_scale, normal, bottom.radius])
+	_check(absf(top.radius - normal) < 0.5, "collector's mallet unchanged by MINI")
+	await _frames(70)
+	_check(absf(bottom.radius - normal) < 0.5, "MINI expires")
+	await _collect(field_node, PowerUpKind.GROW, Players.BOTTOM)
+	_check(absf(bottom.radius - normal * cfg.hockey_grow_scale) < 0.5, "XXL: own mallet radius x%.2f" % cfg.hockey_grow_scale)
+	_check(absf(top.radius - normal) < 0.5, "XXL does not change the opponent")
+	_drag(0, _p(1.0, 1.0))
+	await _frames(30)
+	_check(bottom.global_position.x <= f.end.x - bottom.radius + 0.5 and bottom.global_position.y <= f.end.y - bottom.radius + 0.5, "grown mallet stays inside the rails")
+	await _frames(70)
+	_check(absf(bottom.radius - normal) < 0.5, "XXL expires")
+	_drag(0, _p(0.3, 0.9))
+
+	# Effects are shown to both players, as in Pong.
+	await _collect(field_node, PowerUpKind.FREEZE, Players.BOTTOM)
+	var top_fx: String = (hud.get_node("Root/TopHud/EffectsLabel") as Label).text
+	var bottom_fx: String = (hud.get_node("Root/BottomHud/EffectsLabel") as Label).text
+	_check(top_fx.begins_with("DU: FREEZE") and bottom_fx.begins_with("GEGNER: FREEZE"), "effect + time shown on both sides (%s | %s)" % [top_fx, bottom_fx])
+	_touch(0, _p(0.3, 0.9), false)
+	_touch(1, _p(0.8, 0.1), false)
+
+	# Leaving the match clears everything; toggle off = no items in Air Hockey.
 	await _to_menu()
+	_check(effects.get("_active")[0].is_empty() and effects.get("_active")[1].is_empty() and not top.is_frozen(), "effects cleared on leaving the match")
 	await _tap(8, hud.get_option_center(Players.BOTTOM, "power_ups"))
 	_check(not main.are_power_ups_on(), "POWER-UPS tile toggles off")
+	await _tap(8, hud.get_option_center(Players.TOP, "air_hockey"))
+	_check(main.get_mode() == GameMode.AIR_HOCKEY and not field_node.is_enabled(), "no items in Air Hockey with the toggle off")
+	await _to_menu()
 
 
 ## Gives `collector` the item by making them the last hitter and dropping it on the ball.
