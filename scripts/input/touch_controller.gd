@@ -9,7 +9,9 @@ extends Node
 signal player_touch_started(player_id: int, world_position: Vector2)
 signal player_touch_moved(player_id: int, world_position: Vector2)
 signal player_touch_ended(player_id: int)
-## Any new finger press (used e.g. for "tap to restart"), independent of ownership.
+## Any new finger press, emitted BEFORE ownership is assigned. A listener that
+## uses the press for UI (menu tile, pause button) calls consume_press() during
+## this signal; that finger then controls nothing until it is lifted.
 signal screen_pressed(world_position: Vector2)
 ## Desktop convenience (R key) for restarting while testing.
 signal restart_requested
@@ -17,10 +19,17 @@ signal restart_requested
 var _split_y: float = 0.0
 var _owner_by_index: Dictionary = {}  # touch index (int) -> player id (int)
 var _index_by_player: Dictionary = {}  # player id (int) -> touch index (int)
+var _consumed_by_index: Dictionary = {}  # touch index (int) -> true, UI fingers
+var _press_consumed: bool = false
 
 
 func set_split_y(split_y: float) -> void:
 	_split_y = split_y
+
+
+## Call from a screen_pressed listener to keep this press out of play.
+func consume_press() -> void:
+	_press_consumed = true
 
 
 func is_player_touching(player_id: int) -> bool:
@@ -46,8 +55,12 @@ func _notification(what: int) -> void:
 func _handle_touch(touch: InputEventScreenTouch) -> void:
 	var world := _to_world(touch.position)
 	if touch.pressed and not touch.canceled:
+		if _owner_by_index.has(touch.index) or _consumed_by_index.has(touch.index):
+			return
+		_press_consumed = false
 		screen_pressed.emit(world)
-		if _owner_by_index.has(touch.index):
+		if _press_consumed:
+			_consumed_by_index[touch.index] = true
 			return
 		var player_id: int = Players.BOTTOM if world.y >= _split_y else Players.TOP
 		if _index_by_player.has(player_id):
@@ -56,6 +69,7 @@ func _handle_touch(touch: InputEventScreenTouch) -> void:
 		_index_by_player[player_id] = touch.index
 		player_touch_started.emit(player_id, world)
 	else:
+		_consumed_by_index.erase(touch.index)
 		_release_index(touch.index)
 
 
@@ -76,6 +90,7 @@ func _release_index(index: int) -> void:
 
 
 func _release_all() -> void:
+	_consumed_by_index.clear()
 	for index: int in _owner_by_index.keys():
 		_release_index(index)
 
