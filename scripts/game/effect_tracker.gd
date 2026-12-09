@@ -9,6 +9,8 @@ extends Node
 signal effects_changed(player_id: int, effects: Array)
 
 var config: PhysicsConfig
+## Current game mode: Air Hockey scales the mallet radius with its own values.
+var mode: int = GameMode.PONG
 
 var _active: Array[Dictionary] = [{}, {}]  # per player: kind -> seconds left
 
@@ -35,13 +37,14 @@ func remaining(player_id: int, kind: int) -> float:
 	return _active[player_id].get(kind, 0.0)
 
 
-## Combined paddle length multiplier from GROW / SHRINK.
+## Combined paddle length (Pong) / mallet radius (Air Hockey) multiplier from GROW / SHRINK.
 func size_scale(player_id: int) -> float:
+	var hockey: bool = mode == GameMode.AIR_HOCKEY
 	var scale: float = 1.0
 	if has_effect(player_id, PowerUpKind.GROW):
-		scale *= config.grow_scale
+		scale *= config.hockey_grow_scale if hockey else config.grow_scale
 	if has_effect(player_id, PowerUpKind.SHRINK):
-		scale *= config.shrink_scale
+		scale *= config.hockey_shrink_scale if hockey else config.shrink_scale
 	return scale
 
 

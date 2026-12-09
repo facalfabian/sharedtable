@@ -115,3 +115,15 @@ extends Resource
 ## GROW: own paddle length multiplier and duration.
 @export_range(1.0, 3.0, 0.05) var grow_scale: float = 1.5
 @export_range(0.5, 30.0, 0.5) var grow_seconds: float = 6.0
+## Power-ups, Air Hockey: items stay this far from each end line in front of the
+## goal mouth (fraction of the field height), so the puck heading into a goal never picks one up.
+@export_range(0.0, 0.5, 0.01) var powerup_goal_clearance_ratio: float = 0.25
+## Air Hockey XXL: collector's mallet radius multiplier (duration: grow_seconds).
+@export_range(1.0, 2.0, 0.05) var hockey_grow_scale: float = 1.4
+## Air Hockey MINI: opponent's mallet radius multiplier (duration: shrink_seconds).
+@export_range(0.3, 1.0, 0.05) var hockey_shrink_scale: float = 0.65
+## Air Hockey DOUBLE: radius of the second mallet relative to the main one.
+@export_range(0.3, 1.5, 0.05) var double_mallet_scale: float = 0.85
+## Air Hockey DOUBLE: true = second mallet mirrors the finger left/right AND front/back
+## (point mirror through the centre of the half); false = left/right only.
+@export var double_mallet_mirror_y: bool = true
