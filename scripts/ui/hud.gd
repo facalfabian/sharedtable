@@ -1,19 +1,25 @@
 class_name Hud
 extends CanvasLayer
 ## Owns both player panels and translates game events into text for each side.
+## Every message, menu and button exists once per player (top one rotated 180°).
+
+## A menu tile or the pause button was tapped. Ids: see Main.
+signal option_chosen(option_id: String)
+
+@export_range(0.0, 1.0, 0.01) var flash_alpha: float = 0.28
+@export_range(0.05, 2.0, 0.01) var flash_seconds: float = 0.35
+@export var player_colors: Array[Color] = [Color(0.2, 0.75, 1.0), Color(1.0, 0.4, 0.35)]
+
+var _flash_tween: Tween
 
 @onready var _panels: Array[PlayerHud] = [$Root/BottomHud, $Root/TopHud]
+@onready var _flash: ColorRect = $Root/Flash
 
 
 func layout(field: Rect2) -> void:
-	var panel_size := Vector2(field.size.x * 0.8, field.size.y * 0.16)
-	var font_px: int = int(field.size.x * 0.11)
-	# Each panel sits in its owner's half, just beside the centre line, so both
-	# players can glance at it without it covering the area in front of their goal.
-	var offset: float = field.size.y * 0.12
-	var center: Vector2 = field.get_center()
-	_panels[Players.BOTTOM].layout(center + Vector2(0.0, offset), panel_size, font_px)
-	_panels[Players.TOP].layout(center - Vector2(0.0, offset), panel_size, font_px)
+	var cy: float = field.get_center().y
+	_panels[Players.BOTTOM].layout(Rect2(field.position.x, cy, field.size.x, field.end.y - cy))
+	_panels[Players.TOP].layout(Rect2(field.position.x, field.position.y, field.size.x, cy - field.position.y))
 
 
 func show_scores(bottom_score: int, top_score: int) -> void:
@@ -21,16 +27,64 @@ func show_scores(bottom_score: int, top_score: int) -> void:
 	_panels[Players.TOP].show_score(top_score, bottom_score)
 
 
-func show_goal(scorer: int) -> void:
-	_panels[scorer].show_message("TOR!")
-	_panels[Players.opponent(scorer)].show_message("Gegentor")
+func show_point(scorer: int, mode: int) -> void:
+	var word: String = "PUNKT!" if mode == GameMode.PONG else "TOR!"
+	_panels[scorer].show_message(word)
+	_panels[Players.opponent(scorer)].show_message("Punkt für Gegner" if mode == GameMode.PONG else "Gegentor")
+	flash(player_colors[scorer])
 
 
-func show_winner(winner: int) -> void:
-	_panels[winner].show_message("Gewonnen! Tippen für neues Spiel")
-	_panels[Players.opponent(winner)].show_message("Verloren. Tippen für neues Spiel")
+func show_serve(receiving_player: int) -> void:
+	_panels[receiving_player].show_message("Ball kommt zu dir")
+	_panels[Players.opponent(receiving_player)].show_message("")
 
 
-func show_ready() -> void:
+func clear_messages() -> void:
 	for panel: PlayerHud in _panels:
 		panel.show_message("")
+
+
+func set_in_game(value: bool) -> void:
+	for panel: PlayerHud in _panels:
+		panel.set_score_visible(value)
+		panel.set_pause_visible(value)
+
+
+## Same options for both players; `titles`/`subtitles` may differ per player.
+func show_menu(titles: Array[String], subtitles: Array[String], options: Array) -> void:
+	clear_messages()
+	for panel: PlayerHud in _panels:
+		panel.set_pause_visible(false)
+		panel.set_score_visible(false)
+		panel.show_menu(titles[panel.player_id], subtitles[panel.player_id], options)
+
+
+func hide_menu() -> void:
+	for panel: PlayerHud in _panels:
+		panel.hide_menu()
+
+
+func is_menu_visible() -> bool:
+	return _panels[Players.BOTTOM].is_menu_visible()
+
+
+## Called with every new finger press. Returns true if it hit a tile/button.
+func press_at(world_position: Vector2) -> bool:
+	for panel: PlayerHud in _panels:
+		var option_id: String = panel.hit_test(world_position)
+		if option_id != "":
+			option_chosen.emit(option_id)
+			return true
+	return false
+
+
+func get_option_center(player_id: int, option_id: String) -> Vector2:
+	return _panels[player_id].get_option_center(option_id)
+
+
+func flash(color: Color) -> void:
+	if _flash_tween:
+		_flash_tween.kill()
+	_flash.color = Color(color, flash_alpha)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_flash, "color:a", 0.0, flash_seconds)

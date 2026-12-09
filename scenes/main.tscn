@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/main.gd" id="1_main"]
 [ext_resource type="Resource" path="res://config/physics_config.tres" id="2_cfg"]
@@ -8,23 +8,46 @@
 [ext_resource type="Script" path="res://scripts/input/touch_controller.gd" id="6_touch"]
 [ext_resource type="Script" path="res://scripts/game/score_manager.gd" id="7_score"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="8_hud"]
+[ext_resource type="PackedScene" path="res://scenes/paddle.tscn" id="9_paddle"]
+[ext_resource type="Script" path="res://scripts/feedback/hit_fx.gd" id="10_fx"]
+[ext_resource type="Script" path="res://scripts/feedback/sfx.gd" id="11_sfx"]
+[ext_resource type="Script" path="res://scripts/feedback/haptics.gd" id="12_haptics"]
 
 [node name="Main" type="Node2D"]
+process_mode = 3
 script = ExtResource("1_main")
 config = ExtResource("2_cfg")
 
 [node name="Table" type="Node2D" parent="."]
+process_mode = 1
 script = ExtResource("3_table")
 
-[node name="Ball" parent="." instance=ExtResource("4_ball")]
+[node name="HitFx" type="Node2D" parent="."]
+process_mode = 1
+script = ExtResource("10_fx")
+
+[node name="PaddleBottom" parent="." instance=ExtResource("9_paddle")]
+process_mode = 1
+player_id = 0
+color = Color(0.2, 0.75, 1, 1)
+
+[node name="PaddleTop" parent="." instance=ExtResource("9_paddle")]
+process_mode = 1
+player_id = 1
+color = Color(1, 0.4, 0.35, 1)
 
 [node name="MalletBottom" parent="." instance=ExtResource("5_mallet")]
+process_mode = 1
 player_id = 0
 color = Color(0.2, 0.75, 1, 1)
 
 [node name="MalletTop" parent="." instance=ExtResource("5_mallet")]
+process_mode = 1
 player_id = 1
 color = Color(1, 0.4, 0.35, 1)
+
+[node name="Ball" parent="." instance=ExtResource("4_ball")]
+process_mode = 1
 
 [node name="TouchController" type="Node" parent="."]
 script = ExtResource("6_touch")
@@ -32,5 +55,11 @@ script = ExtResource("6_touch")
 [node name="ScoreManager" type="Node" parent="."]
 script = ExtResource("7_score")
 points_to_win = 7
+
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("11_sfx")
+
+[node name="Haptics" type="Node" parent="."]
+script = ExtResource("12_haptics")
 
 [node name="Hud" parent="." instance=ExtResource("8_hud")]

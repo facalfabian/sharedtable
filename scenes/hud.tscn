@@ -15,10 +15,22 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="Flash" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+
 [node name="BottomHud" parent="Root" instance=ExtResource("2_phud")]
 layout_mode = 0
 player_id = 0
+accent = Color(0.2, 0.75, 1, 1)
 
 [node name="TopHud" parent="Root" instance=ExtResource("2_phud")]
 layout_mode = 0
 player_id = 1
+accent = Color(1, 0.4, 0.35, 1)
