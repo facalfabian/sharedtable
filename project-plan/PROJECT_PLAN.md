@@ -3,7 +3,7 @@
 # SharedTable – Project Plan
 
 ## Vision
-A local, shared-screen multiplayer arcade game for iPad: a Pong + Air Hockey hybrid.
+A local, shared-screen multiplayer arcade game for iPad: **Classic Pong first** (default mode), **Air Hockey** as a selectable second mode.
 Two players sit opposite each other around one iPad lying flat (portrait, locked).
 
 ## Priorities (in this order)
@@ -16,8 +16,9 @@ Two players sit opposite each other around one iPad lying flat (portrait, locked
 ## Phases
 | Phase | Goal | Status |
 |---|---|---|
-| 0 – Core loop | Table, two mallets with independent touches, ball physics, goals, score, restart | **done (first playable)** |
-| 1 – Feel pass | Tune PhysicsConfig on real iPads, add hit feedback (flash, sound, haptics where possible) | next |
+| 0 – Core loop | Table, two mallets with independent touches, ball physics, goals, score, restart | done |
+| 0b – Pong first | Classic Pong as default mode, Air Hockey as option, start/pause/win screens, sounds, hit feedback | **done (needs iPad feel test)** |
+| 1 – Feel pass | Tune PhysicsConfig on real iPads (both modes) | next |
 | 2 – Readability | Better dual-side UI (goal/win feedback per side), serve indicator | planned |
 | 3 – Polish | Visual style, audio, juice | planned |
 | 4 – Features | Only after approval (power-ups are explicitly *not yet* allowed) | later |

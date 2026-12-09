@@ -5,28 +5,37 @@
 One responsibility per script. Major systems talk via **signals**; `main.gd` only wires them and runs the game flow.
 
 ```
-Main (scripts/game/main.gd)          game flow: serve → play → goal → serve, restart
-├── Table (scripts/game/table.gd)    field geometry from viewport, rails, goal sensors, drawing
-├── Ball (scenes/ball.tscn)          RigidBody2D + CCD, mallet-hit response, speed cap
-├── MalletBottom / MalletTop         follow a finger target, clamped to own half
-├── TouchController                  ONLY place that reads raw touch input; ownership at press
-├── ScoreManager                     score + win condition
-└── Hud (CanvasLayer)                two PlayerHud panels, top one rotated 180°
-config/physics_config.tres            central PhysicsConfig resource (all tuning values)
+Main (scripts/game/main.gd)          game flow: menu → serve → play → point → … → win → rematch; pause; mode switch
+├── Table (scripts/game/table.gd)    field geometry from viewport, rails + goal sensors per mode, drawing
+├── HitFx (scripts/feedback/hit_fx.gd)   expanding rings at hits (pure drawing)
+├── PaddleBottom / PaddleTop         Pong: horizontal bar at own end, follows finger x
+├── MalletBottom / MalletTop         Air Hockey: follow finger, clamped to own half
+├── Ball (scenes/ball.tscn)          RigidBody2D + CCD; paddle (Pong) and mallet (Air Hockey) hit response, rail angle variance, trail
+├── TouchController                  ONLY place that reads raw touch input; ownership at press; UI can consume a press
+├── ScoreManager                     score, points to win, series (matches won)
+├── Sfx (scripts/feedback/sfx.gd)        procedural sound effects (AudioStreamWAV built at startup)
+├── Haptics (scripts/feedback/haptics.gd) Input.vibrate_handheld where supported
+└── Hud (CanvasLayer)                flash overlay + two PlayerHud panels (top one rotated 180°): score, messages, pause button, tap menus
+config/physics_config.tres            central PhysicsConfig resource (all tuning values, incl. Pong group)
+scripts/core/game_mode.gd             GameMode.PONG (default) / GameMode.AIR_HOCKEY
 ```
 
 ## Signal flow
-- `TouchController.player_touch_started/moved/ended(player_id, pos)` → Main → `Mallet.grab/move_target/release`
-- `TouchController.screen_pressed` → Main (tap to restart after a match)
+- `TouchController.screen_pressed(pos)` → Main → `Hud.press_at(pos)`; if a tile/button was hit Main calls `TouchController.consume_press()` so that finger controls nothing.
+- `TouchController.player_touch_started/moved/ended(player_id, pos)` → Main → paddle (Pong) or mallet (Air Hockey) `grab/move_target/release`
+- `Hud.option_chosen(id)` → Main (`pong`, `air_hockey`, `points`, `pause`, `resume`, `restart`, `rematch`, `menu`)
 - `Table.goal_entered(defending_player)` → Main → `ScoreManager.add_point(scorer)`
-- `ScoreManager.score_changed` → `Hud.show_scores`; `ScoreManager.match_won` → Main → `Hud.show_winner`
-- `Table.layout_changed(field)` → Main → configures mallets, ball, HUD, touch split line
-- `Ball.mallet_hit(player_id, impact_speed)` – reserved for sound/haptics
+- `ScoreManager.score_changed` → `Hud.show_scores`; `ScoreManager.match_won` → Main → win screen
+- `Ball.paddle_hit(player_id, strength, at)` / `Ball.wall_hit(strength, at)` → Main → Sfx, Haptics, HitFx
+- `Table.layout_changed(field)` → Main → configures paddles, mallets, ball, HUD, FX, touch split line
+
+## Pause
+`get_tree().paused = true`. Main (and with it TouchController, Hud, Sfx) runs with `process_mode = ALWAYS`; Table, Ball, paddles, mallets and HitFx are `PAUSABLE`. Game timers are created with `process_always = false`, so serves and point pauses wait too.
 
 ## Layout rules
 - No hard-coded pixel positions: everything is derived from the visible viewport rect
-  (`stretch mode = canvas_items`, `aspect = expand`), and sizes are ratios of the field width.
-- Layout is rebuilt on every `size_changed`.
+  (`stretch mode = canvas_items`, `aspect = expand`), and sizes are ratios of the field width/height.
+- Layout is rebuilt on every `size_changed` and on every mode change.
 
 ## Collision layers
-1 = rails (StaticBody2D), 2 = ball. Goal sensors (Area2D) watch layer 2. Mallets are not physics bodies; the ball resolves mallet contacts itself (circle vs. circle) so the response is fully tunable.
+1 = rails (StaticBody2D), 2 = ball. Goal sensors (Area2D) watch layer 2. Paddles and mallets are not physics bodies; the ball resolves those contacts itself so the response is fully tunable.

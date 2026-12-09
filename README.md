@@ -1,7 +1,7 @@
 # SharedTable
 
-Lokales **Shared-Screen-Multiplayer-Arcade** fürs iPad: eine Mischung aus **Pong und Air Hockey**.
-Ein iPad liegt flach zwischen zwei Spielern (Hochformat, fixiert). Jeder steuert mit einem Finger seinen Schläger in seiner Hälfte und versucht, den Puck ins gegnerische Tor zu schießen.
+Lokales **Shared-Screen-Multiplayer-Arcade** fürs iPad: **Classic Pong** (Standard) und **Air Hockey** (Option im Startbildschirm).
+Ein iPad liegt flach zwischen zwei Spielern (Hochformat, fixiert). Jeder steuert mit einem Finger seinen Schläger in seiner Hälfte.
 
 Gebaut mit **Godot 4.3+** (aktuell exportiert mit Godot 4.7.2) in typisiertem GDScript.
 
@@ -13,15 +13,19 @@ Der Link wird bei jedem Push auf `main` automatisch neu gebaut (GitHub Actions �
 
 ## So testest du auf dem iPad
 
-1. Link oben in **Safari** öffnen. Beim ersten Laden ca. 40 MB (Godot-Engine) – kurz warten, bis das Spielfeld erscheint.
+1. Link oben in **Safari** öffnen. Beim ersten Laden ca. 40 MB (Godot-Engine) – kurz warten. **Stummschalter/Lautlos aus**, sonst bleibt der Ton auf iOS stumm.
 2. Hochformat-Sperre im Kontrollzentrum einschalten und das iPad **flach auf den Tisch** legen.
-3. **Spieler Blau** sitzt unten (normale Leserichtung), **Spieler Rot** sitzt gegenüber oben. Rots Anzeigen stehen für ihn richtig herum (um 180° gedreht).
-4. Jeder legt **einen Finger in seine Hälfte** – der Schläger folgt dem Finger. Beide können gleichzeitig spielen.
-5. Puck ins gegnerische Tor (farbiger Balken am Rand) = Punkt. Wer zuerst **7 Punkte** hat, gewinnt.
-6. Nach Spielende: **irgendwo tippen** → neues Spiel.
-7. Tipp: Über „Teilen → Zum Home-Bildschirm" läuft es fast im Vollbild ohne Safari-Leisten.
+3. **Spieler Blau** sitzt unten, **Spieler Rot** gegenüber oben. Alles, was Rot lesen muss, steht für ihn richtig herum (um 180° gedreht).
+4. **Startbildschirm** (für beide sichtbar): **PONG** (Standard, hervorgehoben) oder **AIR HOCKEY** antippen. „BIS 7 PUNKTE (ändern)" schaltet 5 → 7 → 11 um.
+5. **Pong:** Finger irgendwo in die eigene Hälfte – der Balken an deinem Ende folgt nur links/rechts. Ball verpasst = Punkt für den Gegner.
+6. **Air Hockey:** Schläger folgt dem Finger frei in der eigenen Hälfte. Puck ins gegnerische Tor = Punkt.
+7. **II** (auf jeder Seite) = Pause → WEITER / NEUSTART / MODUS WÄHLEN.
+8. Siegerbildschirm: **REVANCHE** oder **MODUS WÄHLEN**. Die Serie (gewonnene Matches) wird mitgezählt.
+9. Tipp: Über „Teilen → Zum Home-Bildschirm" läuft es fast im Vollbild ohne Safari-Leisten.
 
 Falls nach einem Update noch die alte Version erscheint: Seite neu laden (ggf. Tab schließen und neu öffnen).
+
+**Haptik:** Safari auf iPhone/iPad unterstützt keine Vibration, und iPads haben keinen Vibrationsmotor. Der Code ist vorbereitet (`scripts/feedback/haptics.gd`) und wirkt auf Android und in einer späteren nativen iPhone-App.
 
 ## Code vom iPhone/iPad reviewen
 
@@ -32,6 +36,29 @@ Falls nach einem Update noch die alte Version erscheint: Seite neu laden (ggf. T
 ## Werte tunen (Physik)
 
 Alle Physik-Werte liegen zentral in [`config/physics_config.tres`](config/physics_config.tres) (Script: `scripts/core/physics_config.gd`). Längen sind Anteile der Spielfeldbreite, Geschwindigkeiten in Spielfeldbreiten pro Sekunde – dadurch fühlt es sich auf jedem iPad gleich an.
+
+**Pong (Standard-Modus)**
+
+| Variable | Startwert | Bedeutung |
+|---|---|---|
+| `pong_ball_radius_ratio` | 0.028 | Ball-Radius (× Feldbreite) |
+| `pong_wall_bounce` | 1.0 | Abprallen an den Seiten (1 = klassisch, kein Energieverlust) |
+| `pong_paddle_width_ratio` | 0.24 | Balkenlänge (× Feldbreite) |
+| `pong_paddle_thickness_ratio` | 0.03 | Balkendicke (× Feldbreite) |
+| `pong_paddle_offset_ratio` | 0.07 | Abstand Balken ↔ eigene Endlinie (× Feldhöhe) |
+| `pong_paddle_follow_sharpness` | 60.0 | Wie direkt der Balken dem Finger folgt |
+| `pong_paddle_max_speed_ratio` | 10.0 | Max. Balken-Tempo (Feldbreiten/s) |
+| `pong_serve_speed_ratio` | 0.9 | Aufschlag-Tempo (Feldbreiten/s) |
+| `pong_serve_angle_deg` | 25.0 | Max. Zufallswinkel beim Aufschlag (±°) |
+| `pong_max_bounce_angle_deg` | 60.0 | Abprallwinkel bei Treffer an der Balkenkante |
+| `pong_rally_speedup` | 1.05 | Tempo-Faktor pro Treffer (Ballwechsel wird schneller) |
+| `pong_paddle_speed_boost` | 0.15 | Anteil des Balken-Tempos, der den Schlag härter macht |
+| `pong_paddle_velocity_transfer` | 0.3 | Anteil der Balkenbewegung, der seitlich mitgegeben wird („Effet") |
+| `pong_ball_max_speed_ratio` | 2.6 | Max. Ball-Tempo (Feldbreiten/s) |
+| `pong_min_vertical_ratio` | 0.35 | Mindestanteil Richtung Endlinie (kein endloses Seiten-Pingpong) |
+| `wall_angle_variance_deg` | 3.0 | Zufälliger Zusatzwinkel bei jedem Banden-Abpraller (beide Modi) |
+
+**Air Hockey (Option)**
 
 | Variable | Startwert | Bedeutung |
 |---|---|---|
@@ -45,12 +72,12 @@ Alle Physik-Werte liegen zentral in [`config/physics_config.tres`](config/physic
 | `mallet_follow_sharpness` | 40.0 | Wie direkt der Schläger dem Finger folgt (höher = weniger Verzögerung) |
 | `mallet_restitution` | 0.85 | Abprallen Puck ↔ Schläger |
 | `mallet_power` | 1.0 | Anteil der Schlägerbewegung, der auf den Puck übertragen wird |
-| `border_ratio` | 0.03 | Breite der sichtbaren Bande (× Bildschirmbreite) |
 | `goal_width_ratio` | 0.38 | Torbreite (× Feldbreite) |
-| `wall_thickness_ratio` | 0.25 | Dicke der unsichtbaren Kollisionswände |
 | `serve_offset_ratio` | 0.18 | Abstand des Anstoßpunkts von der Mittellinie (× Feldhöhe) |
 
-Spielablauf (in `scenes/main.tscn` / `scripts/game/main.gd`): `goal_pause_seconds = 0.9`, `restart_lock_seconds = 0.8`, `points_to_win = 7` (ScoreManager). Physik-Takt: 120 Hz.
+**Allgemein:** `border_ratio` 0.03 (sichtbare Bande), `wall_thickness_ratio` 0.25 (unsichtbare Kollisionswände).
+
+Spielablauf (`scripts/game/main.gd`): `goal_pause_seconds = 0.9`, `serve_delay_seconds = 0.8`, `restart_lock_seconds = 0.8`; `points_to_win = 7` (ScoreManager, im Startbildschirm 5/7/11). Sound (`Sfx`): `volume_db = -6`, `hit_pitch_min/max = 0.9/1.5`. Haptik (`Haptics`): `hit_ms = 12`, `score_ms = 60`, `win_ms = 180`. Physik-Takt: 120 Hz.
 
 ## Projektstruktur
 
@@ -59,12 +86,13 @@ AGENTS.md                  Regeln & Kontext für die KI-Agenten (Quelle der Wahr
 project.godot              Projekt: Hochformat, Stretch canvas_items/expand, Multitouch-Einstellungen
 export_presets.cfg         Web-Export (single-threaded → läuft auf GitHub Pages ohne Spezial-Header)
 config/physics_config.tres zentrale Physik-Werte (PhysicsConfig)
-scenes/                    main, ball, mallet, hud, player_hud (.tscn, textfreundlich)
-scripts/core/              PhysicsConfig, Players (IDs)
-scripts/game/              main (Spielablauf), table (Feld/Banden/Tore), ball, mallet, score_manager
+scenes/                    main, ball, paddle, mallet, hud, player_hud (.tscn, textfreundlich)
+scripts/core/              PhysicsConfig, Players (IDs), GameMode (PONG / AIR_HOCKEY)
+scripts/game/              main (Spielablauf), table (Feld/Banden/Tore), ball, paddle (Pong), mallet (Air Hockey), score_manager
+scripts/feedback/          sfx (prozedurale Sounds), haptics, hit_fx (Treffer-Ringe)
 scripts/input/             touch_controller (EINZIGER Ort für rohe Touch-Eingaben)
-scripts/ui/                hud, player_hud (Anzeige pro Spieler, oben um 180° gedreht)
-tests/dual_touch_sim.gd    Headless-Test: zwei gleichzeitige Touches, Besitz, Treffer, Tore
+scripts/ui/                hud, player_hud (Anzeige + Menüs pro Spieler, oben um 180° gedreht)
+tests/dual_touch_sim.gd    Headless-Test beider Modi: Menü, zwei gleichzeitige Touches, Besitz, Grenzen, Treffer, Punkte, Pause, Modus-Wechsel, Revanche
 project-plan/              Plan, Tech-Stack, Architektur, Game-Design (aktuell ENTWÜRFE)
 skills/                    physics-feel, dual-touch, dual-ui (aktuell ENTWÜRFE)
 .github/workflows/web.yml  baut den Web-Export und veröffentlicht ihn auf GitHub Pages
@@ -80,5 +108,5 @@ skills/                    physics-feel, dual-touch, dual-ui (aktuell ENTWÜRFE)
 
 ## Lokal entwickeln (optional, Mac/PC)
 
-Godot 4.3+ installieren → `project.godot` öffnen → F5. Mit der Maus wird ein Finger simuliert.
+Godot 4.3+ installieren → `project.godot` öffnen → F5. Mit der Maus wird ein Finger simuliert. Taste `R` = Neustart.
 Test: `godot --headless --path . --script res://tests/dual_touch_sim.gd`
