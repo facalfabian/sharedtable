@@ -34,6 +34,59 @@ func show_point(scorer: int, mode: int) -> void:
 	flash(player_colors[scorer])
 
 
+func show_time(seconds_left: float) -> void:
+	var total: int = int(ceil(seconds_left))
+	var text: String = "%d:%02d" % [floori(total / 60.0), total % 60]
+	for panel: PlayerHud in _panels:
+		panel.show_timer(text)
+
+
+func show_sudden_death() -> void:
+	for panel: PlayerHud in _panels:
+		panel.show_timer("SUDDEN DEATH")
+		panel.show_message("Nächster Punkt gewinnt!", 1.5)
+	flash(Color(1, 1, 1))
+
+
+func hide_time() -> void:
+	for panel: PlayerHud in _panels:
+		panel.show_timer("")
+
+
+## Pickup feedback for both players.
+func show_pickup(kind: int, collector: int, target: int) -> void:
+	var label_text: String = PowerUpKind.display_name(kind)
+	var other: int = Players.opponent(collector)
+	if target == collector:
+		_panels[collector].show_message(label_text + "!", 1.2)
+		_panels[other].show_message("Gegner: " + label_text, 1.2)
+	else:
+		_panels[collector].show_message(label_text + " für Gegner!", 1.2)
+		_panels[other].show_message(label_text + "!", 1.2)
+	flash(PowerUpKind.color(kind))
+
+
+## `effects_by_player[p]` = Array of {kind, remaining}. Each player sees their
+## own effects first, then the opponent's.
+func show_effects(effects_by_player: Array) -> void:
+	for panel: PlayerHud in _panels:
+		var own: String = _effect_text(effects_by_player[panel.player_id])
+		var theirs: String = _effect_text(effects_by_player[Players.opponent(panel.player_id)])
+		var lines: PackedStringArray = []
+		if own != "":
+			lines.append("DU: " + own)
+		if theirs != "":
+			lines.append("GEGNER: " + theirs)
+		panel.show_effects("\n".join(lines))
+
+
+func _effect_text(effects: Array) -> String:
+	var parts: PackedStringArray = []
+	for effect: Dictionary in effects:
+		parts.append("%s %.1fs" % [PowerUpKind.display_name(effect["kind"]), maxf(effect["remaining"], 0.0)])
+	return "  ·  ".join(parts)
+
+
 func show_serve(receiving_player: int) -> void:
 	_panels[receiving_player].show_message("Ball kommt zu dir")
 	_panels[Players.opponent(receiving_player)].show_message("")

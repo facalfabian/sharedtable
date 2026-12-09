@@ -39,11 +39,15 @@ func _run() -> void:
 	_check(hud.is_menu_visible(), "start menu visible")
 	var top_pong: Vector2 = hud.get_option_center(Players.TOP, "pong")
 	_check(top_pong.y < f.get_center().y, "top player has own (rotated) PONG tile in top half")
-	await _tap(5, hud.get_option_center(Players.TOP, "points"))
-	_check(score.points_to_win == 11, "points tile cycles 7 -> 11")
-	await _tap(5, hud.get_option_center(Players.TOP, "points"))
-	await _tap(5, hud.get_option_center(Players.TOP, "points"))
-	_check(score.points_to_win == 7, "points tile cycles back to 7")
+	_check(main.get_format() == {"points": 7}, "default format: first to 7")
+	await _tap(5, hud.get_option_center(Players.TOP, "format"))
+	_check(main.get_format() == {"points": 11}, "format tile cycles 7 -> 11")
+	await _tap(5, hud.get_option_center(Players.TOP, "format"))
+	_check(main.get_format() == {"seconds": 60}, "format tile cycles 11 -> 1 minute")
+	for i: int in 4:
+		await _tap(5, hud.get_option_center(Players.TOP, "format"))
+	_check(main.get_format() == {"points": 7}, "format tile cycles back to 7")
+	_check(not main.are_power_ups_on(), "power-ups off by default")
 	_touch(6, hud.get_option_center(Players.BOTTOM, "pong"), true)
 	await _frames(2)
 	_check(not hud.is_menu_visible() and main.get_mode() == GameMode.PONG, "tap PONG starts Pong")
@@ -55,6 +59,9 @@ func _run() -> void:
 	await _mode_switch_to_air_hockey()
 	await _air_hockey_tests()
 	await _win_screen_tests()
+	await _rally_shrink_tests()
+	await _timed_tests()
+	await _power_up_tests()
 
 	print("RESULT: ", "PASS" if _failures == 0 else "FAIL (%d)" % _failures)
 	quit(1 if _failures > 0 else 0)
@@ -122,6 +129,7 @@ func _pong_tests() -> void:
 	_check(ball.linear_velocity.y < 0.0, "centre hit sends ball back up (v=%s)" % ball.linear_velocity)
 	_check(absf(ball.linear_velocity.x) < incoming * 0.15, "centre hit leaves nearly straight")
 	_check(ball.linear_velocity.length() > incoming * 1.01, "rally speed-up (%.0f > %.0f)" % [ball.linear_velocity.length(), incoming])
+	_check(main.get_rally_hits() >= 1, "paddle hit counts in the rally")
 
 	ball.reset_to(Vector2(bottom.global_position.x + bottom.half_width * 0.7, f.position.y + f.size.y * 0.7))
 	await _frames(2)
@@ -256,6 +264,223 @@ func _win_screen_tests() -> void:
 	await _tap(9, hud.get_option_center(Players.TOP, "rematch"))
 	_check(not hud.is_menu_visible() and score.get_score(Players.TOP) == 0, "rematch starts new match")
 	_check(score.get_match_wins(Players.TOP) == 1, "series counts the won match")
+
+
+func _to_menu() -> void:
+	await _frames(5)
+	if hud.is_menu_visible():
+		await _frames(120)  # win screen ignores taps for restart_lock_seconds
+	else:
+		await _tap(8, hud.get_option_center(Players.BOTTOM, "pause"))
+	await _tap(8, hud.get_option_center(Players.BOTTOM, "menu"))
+
+
+func _rally_shrink_tests() -> void:
+	print("== Rally paddle shrink (Pong)")
+	var cfg: PhysicsConfig = ball.config
+	await _to_menu()
+	await _tap(8, hud.get_option_center(Players.BOTTOM, "pong"))
+	f = table.field
+	await _until_playing()
+	var bottom: Paddle = paddles[Players.BOTTOM]
+	var full: float = bottom.half_width
+	for i: int in cfg.rally_shrink_after_hits:
+		ball.paddle_hit.emit(Players.BOTTOM, 0.5, bottom.global_position)
+	_check(absf(bottom.half_width - full) < 0.01, "no shrink during the first %d hits" % cfg.rally_shrink_after_hits)
+	for i: int in 5:
+		ball.paddle_hit.emit(Players.TOP, 0.5, bottom.global_position)
+	var expected: float = full * (1.0 - 5 * cfg.rally_shrink_per_hit)
+	_check(absf(bottom.half_width - expected) < 0.5, "both paddles shrink per hit (%.1f ~ %.1f)" % [bottom.half_width, expected])
+	_check(absf(paddles[Players.TOP].half_width - expected) < 0.5, "top paddle shrinks too")
+	for i: int in 60:
+		ball.paddle_hit.emit(Players.TOP, 0.5, bottom.global_position)
+	_check(absf(bottom.half_width - full * cfg.rally_min_paddle_scale) < 0.5, "shrink stops at minimum (%.0f%%)" % (100.0 * bottom.half_width / full))
+	# A point resets the rally: push the ball past the top end.
+	ball.reset_to(_p(0.03, 0.2))
+	await _frames(2)
+	ball.launch(Vector2(0.0, -f.size.x * 1.5))
+	await _frames(60)
+	await _until_playing()
+	_check(absf(bottom.half_width - full) < 0.01 and main.get_rally_hits() == 0, "full paddle length again after the point")
+
+
+func _timed_tests() -> void:
+	print("== Timed match")
+	await _to_menu()
+	await _tap(8, hud.get_option_center(Players.TOP, "format"))  # 7 -> 11
+	await _tap(8, hud.get_option_center(Players.TOP, "format"))  # 11 -> 1 min
+	_check(main.get_format() == {"seconds": 60}, "1 minute selected")
+	await _tap(8, hud.get_option_center(Players.TOP, "pong"))
+	var clock: MatchClock = main.get_node("MatchClock")
+	var top_timer: Label = hud.get_node("Root/TopHud/TimerLabel")
+	var bottom_timer: Label = hud.get_node("Root/BottomHud/TimerLabel")
+	_check(clock.is_running(), "clock runs")
+	await _frames(30)
+	_check(clock.get_seconds_left() < 60.0 and clock.get_seconds_left() > 55.0, "clock counts down (%.2f)" % clock.get_seconds_left())
+	_check(top_timer.visible and bottom_timer.visible and top_timer.text == bottom_timer.text, "timer shown to both players (%s)" % top_timer.text)
+	_check(is_equal_approx((hud.get_node("Root/TopHud") as Control).rotation, PI), "top timer rotated 180°")
+	await _tap(7, hud.get_option_center(Players.TOP, "pause"))
+	var frozen_time: float = clock.get_seconds_left()
+	await _frames(30)
+	_check(is_equal_approx(clock.get_seconds_left(), frozen_time), "clock stops while paused")
+	await _tap(7, hud.get_option_center(Players.TOP, "resume"))
+	_check(top_timer.visible, "timer visible again after resume")
+	# 20 points do not end a timed match.
+	for i: int in 3:
+		score.add_point(Players.BOTTOM)
+		score.add_point(Players.TOP)
+	_check(not score.is_match_over(), "points alone don't end a timed match")
+	# Tie at time-up -> sudden death.
+	clock.set_seconds_left(0.02)
+	await _frames(5)
+	_check(score.is_sudden_death() and not score.is_match_over(), "tie at time-up = sudden death")
+	_check(top_timer.text == "SUDDEN DEATH" and bottom_timer.text == "SUDDEN DEATH", "both see SUDDEN DEATH")
+	await _until_playing()
+	ball.reset_to(_p(0.03, 0.8))
+	await _frames(2)
+	ball.launch(Vector2(0.0, f.size.x * 1.5))
+	await _frames(60)
+	_check(score.is_match_over() and score.get_score(Players.TOP) == 4, "next point wins in sudden death")
+	_check(hud.get_option_center(Players.TOP, "rematch") != Vector2.INF, "win screen after sudden death")
+	# Leader at time-up wins at once.
+	await _frames(130)
+	await _tap(9, hud.get_option_center(Players.TOP, "rematch"))
+	_check(clock.is_running() and clock.get_seconds_left() > 59.0, "rematch restarts the clock")
+	score.add_point(Players.BOTTOM)
+	clock.set_seconds_left(0.02)
+	await _frames(5)
+	_check(score.is_match_over() and hud.is_menu_visible(), "leader wins when time is up")
+	_check(score.get_match_wins(Players.BOTTOM) == 1 and score.get_match_wins(Players.TOP) == 1, "series 1 : 1")
+
+
+func _power_up_tests() -> void:
+	print("== Power-ups")
+	var cfg: PhysicsConfig = ball.config
+	cfg.powerup_first_spawn_delay = 999.0  # tests place items themselves
+	cfg.powerup_spawn_interval = 999.0
+	cfg.freeze_seconds = 0.5
+	cfg.double_seconds = 1.0
+	cfg.shrink_seconds = 0.5
+	cfg.grow_seconds = 0.5
+	var field_node: PowerUpField = main.get_node("PowerUpField")
+	var effects: EffectTracker = main.get_node("EffectTracker")
+	await _to_menu()
+	for i: int in 4:  # 1 min -> 2 -> 3 -> 5 pts -> 7 pts
+		await _tap(8, hud.get_option_center(Players.TOP, "format"))
+	await _tap(8, hud.get_option_center(Players.BOTTOM, "power_ups"))
+	_check(main.are_power_ups_on(), "POWER-UPS tile toggles on")
+	await _tap(8, hud.get_option_center(Players.BOTTOM, "pong"))
+	_check(field_node.is_enabled(), "power-ups active in Pong")
+	var bottom: Paddle = paddles[Players.BOTTOM]
+	var top: Paddle = paddles[Players.TOP]
+	var top_extra: Paddle = main.get_node("PaddleTopExtra")
+
+	# Spawn band is fair: every random item lies near the centre line.
+	var band: float = cfg.powerup_spawn_band_ratio * f.size.y
+	var fair: bool = true
+	for i: int in 20:
+		field_node.clear()
+		field_node._spawn_random()
+		for item: Dictionary in field_node._items:
+			var pos: Vector2 = item["pos"]
+			if absf(pos.y - f.get_center().y) > band + 0.5:
+				fair = false
+			if pos.x < f.position.x + cfg.powerup_side_margin_ratio * f.size.x - 0.5 or pos.x > f.end.x - cfg.powerup_side_margin_ratio * f.size.x + 0.5:
+				fair = false
+	_check(fair, "items spawn only in the centre band (±%.0f px), away from the side rails" % band)
+	field_node.clear()
+
+	# A served ball nobody has touched collects nothing.
+	await _until_playing()
+	ball.reset_to(f.get_center())
+	await _frames(2)
+	field_node.spawn(PowerUpKind.FREEZE, f.get_center())
+	await _frames(5)
+	_check(field_node.item_count() == 1 and effects.get("_active")[0].is_empty() and effects.get("_active")[1].is_empty(), "untouched ball collects nothing")
+	field_node.clear()
+
+	# Real hit: bottom hits the ball, ball rolls over FREEZE -> bottom collects, TOP freezes.
+	_touch(0, _p(0.5, 0.9), true)
+	_touch(1, _p(0.8, 0.1), true)
+	await _frames(40)
+	ball.reset_to(Vector2(bottom.global_position.x, f.position.y + f.size.y * 0.72))
+	await _frames(2)
+	ball.launch(Vector2(0.0, f.size.x * 0.9))
+	for i: int in 80:
+		await physics_frame
+		if ball.last_hitter == Players.BOTTOM:
+			break
+	_check(ball.last_hitter == Players.BOTTOM, "bottom is last hitter after its hit")
+	field_node.spawn(PowerUpKind.FREEZE, ball.global_position + Vector2(0, -f.size.y * 0.1))
+	await _frames(40)
+	_check(field_node.item_count() == 0, "ball rolled over the item -> collected")
+	_check(effects.has_effect(Players.TOP, PowerUpKind.FREEZE) and not effects.has_effect(Players.BOTTOM, PowerUpKind.FREEZE), "FREEZE lands on the opponent (top)")
+	var top_x: float = top.global_position.x
+	_drag(1, _p(0.2, 0.1))
+	await _frames(15)
+	_check(top.is_frozen() and absf(top.global_position.x - top_x) < 0.5, "frozen paddle ignores the finger")
+	_check(absf(bottom.global_position.x - _p(0.5, 0).x) < 2.0, "bottom paddle unaffected")
+	await _frames(70)
+	_check(not top.is_frozen() and not effects.has_effect(Players.TOP, PowerUpKind.FREEZE), "FREEZE expires")
+	await _frames(40)
+	_check(absf(top.global_position.x - _p(0.2, 0).x) < 2.0, "top follows the finger again")
+
+	# DOUBLE for top: second bar in front of the main paddle, same finger.
+	await _collect(field_node, PowerUpKind.DOUBLE, Players.TOP)
+	_check(effects.has_effect(Players.TOP, PowerUpKind.DOUBLE), "DOUBLE lands on the collector")
+	_check(top_extra.active and top_extra.visible, "second top paddle appears")
+	_check(top_extra.global_position.y > top.global_position.y and top_extra.global_position.y < f.get_center().y, "second paddle sits between own paddle and centre")
+	_drag(1, _p(0.6, 0.1))
+	await _frames(40)
+	_check(absf(top_extra.global_position.x - top.global_position.x) < 1.0, "one finger moves both top paddles")
+	await _until_playing()
+	ball.reset_to(Vector2(top_extra.global_position.x, f.get_center().y))
+	await _frames(2)
+	ball.launch(Vector2(0.0, -f.size.x * 0.9))
+	await _frames(40)
+	_check(ball.linear_velocity.y > 0.0 and ball.global_position.y > top_extra.global_position.y, "ball bounces off the second paddle")
+	await _frames(100)
+	_check(not top_extra.active and not effects.has_effect(Players.TOP, PowerUpKind.DOUBLE), "DOUBLE expires, second paddle gone")
+
+	# SHRINK collected by top -> bottom shorter. GROW collected by bottom -> bottom longer.
+	await _until_playing()
+	var normal: float = bottom.half_width
+	await _collect(field_node, PowerUpKind.SHRINK, Players.TOP)
+	_check(effects.has_effect(Players.BOTTOM, PowerUpKind.SHRINK), "SHRINK lands on the opponent")
+	_check(absf(bottom.half_width - normal * cfg.shrink_scale) < 0.5, "bottom paddle x%.2f (%.0f -> %.0f)" % [cfg.shrink_scale, normal, bottom.half_width])
+	await _frames(70)
+	_check(absf(bottom.half_width - normal) < 0.5, "SHRINK expires")
+	await _collect(field_node, PowerUpKind.GROW, Players.BOTTOM)
+	_check(absf(bottom.half_width - normal * cfg.grow_scale) < 0.5, "GROW: own paddle x%.2f" % cfg.grow_scale)
+	_check(absf(top.half_width - normal) < 0.5 or top.half_width < normal, "GROW does not help the opponent")
+	await _frames(70)
+	_check(absf(bottom.half_width - normal) < 0.5, "GROW expires")
+	var hud_text: String = (hud.get_node("Root/TopHud/EffectsLabel") as Label).text
+	_touch(0, _p(0, 0.9), false)
+	_touch(1, _p(0, 0.1), false)
+
+	# Effects are shown to both players while active.
+	await _collect(field_node, PowerUpKind.FREEZE, Players.BOTTOM)
+	var top_fx: String = (hud.get_node("Root/TopHud/EffectsLabel") as Label).text
+	var bottom_fx: String = (hud.get_node("Root/BottomHud/EffectsLabel") as Label).text
+	_check(top_fx.begins_with("DU: FREEZE") and bottom_fx.begins_with("GEGNER: FREEZE"), "effect + time shown on both sides (%s | %s)" % [top_fx, bottom_fx])
+
+	# Air Hockey ignores the toggle.
+	await _to_menu()
+	_check(effects.get("_active")[0].is_empty() and effects.get("_active")[1].is_empty(), "effects cleared on leaving the match")
+	await _tap(8, hud.get_option_center(Players.TOP, "air_hockey"))
+	_check(not field_node.is_enabled(), "no power-ups in Air Hockey")
+	await _to_menu()
+	await _tap(8, hud.get_option_center(Players.BOTTOM, "power_ups"))
+	_check(not main.are_power_ups_on(), "POWER-UPS tile toggles off")
+
+
+## Gives `collector` the item by making them the last hitter and dropping it on the ball.
+func _collect(field_node: PowerUpField, kind: int, collector: int) -> void:
+	await _until_playing()
+	ball.last_hitter = collector
+	field_node.spawn(kind, ball.global_position)
+	await _frames(3)
 
 
 func config_min_vertical() -> float:

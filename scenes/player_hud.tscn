@@ -23,6 +23,22 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
 
+[node name="TimerLabel" type="Label" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+text = "2:00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EffectsLabel" type="Label" parent="."]
+modulate = Color(1, 1, 1, 0.9)
+layout_mode = 0
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
 [node name="PauseButton" type="PanelContainer" parent="."]
 layout_mode = 0
 mouse_filter = 2

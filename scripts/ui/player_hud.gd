@@ -1,7 +1,8 @@
 class_name PlayerHud
 extends Control
 ## Everything ONE player reads, laid out from that player's point of view:
-## score, point/goal messages, a pause button and simple tap menus.
+## score, match timer, point/goal messages, active power-up effects, a pause
+## button and simple tap menus.
 ## The panel covers the player's half; the top player's panel is rotated 180°
 ## so it reads correctly from the opposite side of the iPad.
 ## Local frame: y = 0 is the centre line, y = size.y is this player's end.
@@ -11,9 +12,12 @@ extends Control
 
 var _font_px: int = 64
 var _tiles: Array[Control] = []  # option tiles, each has meta "option_id"
+var _message_token: int = 0
 
 @onready var _score_label: Label = $ScoreLabel
 @onready var _message_label: Label = $MessageLabel
+@onready var _timer_label: Label = $TimerLabel
+@onready var _effects_label: Label = $EffectsLabel
 @onready var _pause_button: PanelContainer = $PauseButton
 @onready var _menu: VBoxContainer = $Menu
 @onready var _title: Label = $Menu/Title
@@ -36,11 +40,18 @@ func layout(half: Rect2) -> void:
 	var h: float = half.size.y
 	_font_px = int(w * 0.16)
 	_score_label.add_theme_font_size_override("font_size", _font_px)
-	_score_label.position = Vector2(0.0, h * 0.08)
+	_timer_label.add_theme_font_size_override("font_size", int(_font_px * 0.38))
+	_timer_label.position = Vector2(w * 0.2, h * 0.015)
+	_timer_label.size = Vector2(w * 0.6, h * 0.1)
+	_score_label.position = Vector2(0.0, h * 0.11)
 	_score_label.size = Vector2(w, h * 0.2)
 	_message_label.add_theme_font_size_override("font_size", int(_font_px * 0.5))
-	_message_label.position = Vector2(w * 0.05, h * 0.3)
-	_message_label.size = Vector2(w * 0.9, h * 0.22)
+	_message_label.position = Vector2(w * 0.05, h * 0.31)
+	_message_label.size = Vector2(w * 0.9, h * 0.19)
+	# Effects sit between the DOUBLE paddle (~0.52 h) and the main paddle (~0.86 h).
+	_effects_label.add_theme_font_size_override("font_size", int(_font_px * 0.24))
+	_effects_label.position = Vector2(w * 0.05, h * 0.62)
+	_effects_label.size = Vector2(w * 0.9, h * 0.16)
 	var pause_side: float = w * 0.12
 	_pause_button.position = Vector2(w - pause_side * 1.25, h * 0.04)
 	_pause_button.size = Vector2(pause_side, pause_side)
@@ -50,7 +61,7 @@ func layout(half: Rect2) -> void:
 	_menu.size = Vector2(w * 0.8, h * 0.92)
 	_menu.add_theme_constant_override("separation", int(h * 0.02))
 	_options.add_theme_constant_override("separation", int(h * 0.025))
-	_title.add_theme_font_size_override("font_size", int(_font_px * 0.62))
+	_title.add_theme_font_size_override("font_size", int(_font_px * 0.55))
 	_subtitle.add_theme_font_size_override("font_size", int(_font_px * 0.3))
 	for tile: Control in _tiles:
 		_size_tile(tile)
@@ -63,10 +74,30 @@ func show_score(own: int, opponent: int) -> void:
 
 func set_score_visible(value: bool) -> void:
 	_score_label.visible = value
+	_effects_label.visible = value
+	_timer_label.visible = value and _timer_label.text != ""
 
 
-func show_message(text: String) -> void:
+## `seconds` > 0: the message clears itself after that time.
+func show_message(text: String, seconds: float = 0.0) -> void:
+	_message_token += 1
 	_message_label.text = text
+	if seconds <= 0.0:
+		return
+	var token: int = _message_token
+	await get_tree().create_timer(seconds, false).timeout
+	if token == _message_token:
+		_message_label.text = ""
+
+
+## "" hides the timer.
+func show_timer(text: String) -> void:
+	_timer_label.text = text
+	_timer_label.visible = text != ""
+
+
+func show_effects(text: String) -> void:
+	_effects_label.text = text
 
 
 func set_pause_visible(value: bool) -> void:
@@ -142,9 +173,9 @@ func _make_tile(text: String, highlight: bool) -> PanelContainer:
 
 
 func _size_tile(tile: Control) -> void:
-	tile.custom_minimum_size = Vector2(0.0, size.y * 0.15)
+	tile.custom_minimum_size = Vector2(0.0, size.y * 0.125)
 	var label: Label = tile.get_child(0)
-	label.add_theme_font_size_override("font_size", int(_font_px * 0.4))
+	label.add_theme_font_size_override("font_size", int(_font_px * 0.36))
 
 
 func _tile_style(highlight: bool) -> StyleBoxFlat:
