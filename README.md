@@ -16,9 +16,10 @@ Der Link wird bei jedem Push auf `main` automatisch neu gebaut (GitHub Actions �
 1. Link oben in **Safari** öffnen. Beim ersten Laden ca. 40 MB (Godot-Engine) – kurz warten. **Stummschalter/Lautlos aus**, sonst bleibt der Ton auf iOS stumm.
 2. Hochformat-Sperre im Kontrollzentrum einschalten und das iPad **flach auf den Tisch** legen.
 3. **Spieler Blau** sitzt unten, **Spieler Rot** gegenüber oben. Alles, was Rot lesen muss, steht für ihn richtig herum (um 180° gedreht).
-4. **Startbildschirm** (für beide sichtbar): **PONG** (Standard, hervorgehoben) oder **AIR HOCKEY** antippen. Die Format-Kachel schaltet BIS 5 / 7 / 11 PUNKTE → 1 / 2 / 3 MINUTEN um. **POWER-UPS: AN/AUS** schaltet den Power-up-Modus (nur Pong).
+4. **Startbildschirm** (für beide sichtbar): **PONG** (Standard, hervorgehoben) oder **AIR HOCKEY** antippen. Die Format-Kachel schaltet BIS 5 / 7 / 11 PUNKTE → 1 / 2 / 3 MINUTEN um. **POWER-UPS: AN/AUS** schaltet den Power-up-Modus (Pong und Air Hockey).
    - **Zeitspiel:** Countdown für beide sichtbar. Bei 0:00 gewinnt, wer führt; bei Gleichstand **SUDDEN DEATH** – der nächste Punkt gewinnt.
    - **Power-ups:** Items liegen rund um die Mittellinie. Wer den Ball **zuletzt berührt** hat und ihn über ein Item spielt, bekommt es (frisch aufgeschlagener Ball sammelt nichts). FREEZE ❄ (Gegner 1 s eingefroren), DOPPEL (zweiter Balken 8 s), MINI (Gegner-Balken ×0,6 für 6 s), XXL (eigener Balken ×1,5 für 6 s). Aktive Effekte stehen bei beiden mit Restzeit.
+   - **Power-ups im Air Hockey:** gleiche Regel (der Puck, den du zuletzt berührt hast, sammelt). FREEZE: Gegner-Schläger 1 s eingefroren; DOPPEL: zweiter, kleinerer Schläger (×0,85) für 8 s, der den Finger durch die Mitte deiner Hälfte spiegelt (links/rechts und vorne/hinten); MINI: Gegner-Schläger Radius ×0,65 für 6 s; XXL: eigener Schläger Radius ×1,4 für 6 s. Items erscheinen nie vor den Toren.
    - **Spannung:** Ab dem 4. Treffer im Ballwechsel werden beide Balken pro Treffer 2 % kürzer (min. 70 %), der Ball wird pro Treffer 5 % schneller.
 5. **Pong:** Finger irgendwo in die eigene Hälfte – der Balken an deinem Ende folgt nur links/rechts. Ball verpasst = Punkt für den Gegner.
 6. **Air Hockey:** Schläger folgt dem Finger frei in der eigenen Hälfte. Puck ins gegnerische Tor = Punkt.
@@ -64,7 +65,7 @@ Alle Physik-Werte liegen zentral in [`config/physics_config.tres`](config/physic
 | `rally_shrink_per_hit` | 0.02 | Längenverlust pro weiterem Treffer |
 | `rally_min_paddle_scale` | 0.7 | Mindestlänge durch Schrumpfen |
 
-**Power-ups (nur Pong)**
+**Power-ups (Pong und Air Hockey)**
 
 | Variable | Startwert | Bedeutung |
 |---|---|---|
@@ -75,6 +76,11 @@ Alle Physik-Werte liegen zentral in [`config/physics_config.tres`](config/physic
 | `powerup_item_radius_ratio` | 0.055 | Item-Radius (× Feldbreite) |
 | `powerup_spawn_band_ratio` | 0.2 | Items nur ± so weit von der Mittellinie (× Feldhöhe) |
 | `powerup_side_margin_ratio` | 0.18 | Abstand der Items zu den Seiten (× Feldbreite) |
+| `powerup_goal_clearance_ratio` | 0.25 | Air Hockey: Streifen vor den Toren ohne Items (× Feldhöhe) |
+| `hockey_grow_scale` | 1.4 | Air Hockey XXL: Schläger-Radius (Dauer `grow_seconds`) |
+| `hockey_shrink_scale` | 0.65 | Air Hockey MINI: Gegner-Radius (Dauer `shrink_seconds`) |
+| `double_mallet_scale` | 0.85 | Air Hockey DOPPEL: Radius des zweiten Schlägers |
+| `double_mallet_mirror_y` | true | zweiter Schläger spiegelt auch vorne/hinten (false = nur links/rechts) |
 | `freeze_seconds` | 1.0 | FREEZE-Dauer |
 | `double_seconds` | 8.0 | DOPPEL-Dauer |
 | `double_paddle_offset_ratio` | 0.24 | Abstand des zweiten Balkens zur eigenen Endlinie (× Feldhöhe) |

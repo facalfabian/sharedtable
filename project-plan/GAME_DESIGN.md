@@ -7,7 +7,7 @@
 - **Bottom player** (blue) reads the screen normally; **top player** (red) sits opposite and sees all of their text rotated 180°.
 
 ## Flow
-1. **Start screen** (shown to both players, top copy rotated): big tiles **PONG** (default, highlighted), **AIR HOCKEY**, a **format** tile cycling BIS 5 / 7 / 11 PUNKTE → 1 / 2 / 3 MINUTEN, and **POWER-UPS: AN/AUS** (Pong only). Tapping a mode starts the match.
+1. **Start screen** (shown to both players, top copy rotated): big tiles **PONG** (default, highlighted), **AIR HOCKEY**, a **format** tile cycling BIS 5 / 7 / 11 PUNKTE → 1 / 2 / 3 MINUTEN, and **POWER-UPS: AN/AUS** (both modes). Tapping a mode starts the match.
 2. Match → after every point a short pause and a new serve to the player who conceded.
 3. **Pause**: each player has a small **II** button on their side → WEITER / NEUSTART / MODUS WÄHLEN.
 4. **Win screen** per player: GEWONNEN! / VERLOREN, final score, series score (matches won in this mode) → **REVANCHE** or **MODUS WÄHLEN**. Taps are ignored for a short moment so a last hit doesn't skip it.
@@ -36,7 +36,7 @@
 - Every paddle hit speeds the ball up ×1.05 (`pong_rally_speedup`) up to the max speed.
 - After 4 hits in a rally both paddles lose 2 % of their length per hit, down to 70 %. Full length again on every serve.
 
-## Power-up mode (Pong, toggle on the start screen)
+## Power-up mode (Pong and Air Hockey, toggle on the start screen)
 - Items appear in a band around the centre line (equally far from both players, away from the side rails), at most 2 at once, one every 5 s, each lasts 12 s.
 - **Attribution:** the item goes to the player whose paddle touched the ball last. A freshly served ball nobody has hit yet collects nothing.
 - **FREEZE** (snowflake, power-down): opponent's paddle frozen 1.0 s.
@@ -45,7 +45,11 @@
 - **XXL** (arrows out, power-up): own paddle ×1.5 for 6 s.
 - Picking an active effect again refreshes its timer; XXL and MINI multiply. Both players always see "DU: …" / "GEGNER: …" with the remaining seconds.
 - Icons are drawn 180°-symmetric so both ends read them the same way.
-- Not in Air Hockey (the mallet game has no paddle length or second bar; may come later).
+- **Air Hockey** uses the same four kinds, same durations, same attribution (the puck's last hitter) and the same HUD, adapted to round mallets:
+  - FREEZE: opponent's mallet ignores the finger for `freeze_seconds` (still blocks the puck).
+  - DOPPEL: collector gets a second mallet (radius ×0.85) for 8 s. It mirrors the finger through the centre of the collector's half (left/right and front/back, `double_mallet_mirror_y`), so it never leaves that half; the same finger drives both and nobody else can touch it.
+  - MINI: opponent's mallet radius ×0.65 (`hockey_shrink_scale`) for 6 s. XXL: own mallet radius ×1.4 (`hockey_grow_scale`) for 6 s. The mallet stays fully inside the rails while it grows.
+  - Items never spawn in the strips in front of the goal mouths (`powerup_goal_clearance_ratio`), so a puck heading into a goal cannot collect one.
 
 ## Common
 - Feedback: big score per player, PUNKT!/TOR! message + colour flash, hit rings, ball trail, procedural sounds (hit, wall, point, win, tap). Haptics where the platform supports it (not iPad Safari).
