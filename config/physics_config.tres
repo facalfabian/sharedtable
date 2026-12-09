@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PhysicsConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/physics_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+ball_radius_ratio = 0.035
+ball_mass = 1.0
+wall_bounce = 0.92
+ball_linear_damp = 0.25
+ball_max_speed_ratio = 3.2
+mallet_radius_ratio = 0.075
+mallet_max_speed_ratio = 8.0
+mallet_follow_sharpness = 40.0
+mallet_restitution = 0.85
+mallet_power = 1.0
+border_ratio = 0.03
+goal_width_ratio = 0.38
+wall_thickness_ratio = 0.25
+serve_offset_ratio = 0.18
