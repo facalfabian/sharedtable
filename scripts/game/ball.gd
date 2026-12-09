@@ -114,6 +114,8 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 				hit = true
 	else:
 		for mallet: Mallet in _mallets:
+			if not mallet.active:
+				continue
 			var result: Array = _resolve_mallet(mallet, position_now, velocity_now)
 			if not result.is_empty():
 				position_now = result[0]
